@@ -39,7 +39,7 @@ check() {
 
 echo "== Core infrastructure =="
 check "Ollama"        "$BASE:11435/api/tags"
-check "ChromaDB"       "$BASE:8088/api/v2/heartbeat"
+check "ChromaDB"       "$BASE:8088/api/v1/heartbeat"
 check "MLflow"        "$BASE:5000/health"
 
 echo
