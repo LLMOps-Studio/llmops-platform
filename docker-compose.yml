@@ -67,7 +67,7 @@ services:
       - "5000:5000"
     command: >
       mlflow server
-      --backend-store-uri sqlite:////mlflow/mlflow.db
+      --backend-store-uri postgresql://mlflow:mlflow_secret@postgres:5432/mlflow
       --default-artifact-root /mlflow/artifacts
       --host 0.0.0.0
       --port 5000
@@ -81,6 +81,8 @@ services:
       - MLFLOW_SERVER_ALLOWED_HOSTS=mlflow:5000,localhost:5000,127.0.0.1:5000
     volumes:
       - mlflow_data:/mlflow
+    depends_on:
+      - postgres
     restart: unless-stopped
     networks:
       - llmops_net
@@ -180,18 +182,22 @@ services:
       - llmops_net
 
   # ==========================================
-  # 4. MONITORING STACK (Activated via profiles)
+  # 4. MONITORING STACK
+  #    postgres backs MLflow's tracking store (sqlite's single-writer lock
+  #    doesn't hold up once more than one lab is logging runs concurrently).
+  #    prometheus/grafana are wired with real scrape config + provisioning,
+  #    not just placeholder services -- every python-service lab exposes
+  #    /metrics via llmops_common's shared instrumentation helper.
   # ==========================================
   postgres:
     image: postgres:15-alpine
     container_name: llmops-platform_postgres
-    profiles: ["monitoring"]
     ports:
       - "5432:5432"
     environment:
-      - POSTGRES_USER=llmops
-      - POSTGRES_PASSWORD=llmops_secret
-      - POSTGRES_DB=schema_lab_db
+      - POSTGRES_USER=mlflow
+      - POSTGRES_PASSWORD=mlflow_secret
+      - POSTGRES_DB=mlflow
     volumes:
       - pg_data:/var/lib/postgresql/data
     restart: unless-stopped
@@ -201,9 +207,10 @@ services:
   prometheus:
     image: prom/prometheus:latest
     container_name: llmops-platform_prometheus
-    profiles: ["monitoring"]
     ports:
       - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     restart: unless-stopped
     networks:
       - llmops_net
@@ -211,9 +218,14 @@ services:
   grafana:
     image: grafana/grafana:latest
     container_name: llmops-platform_grafana
-    profiles: ["monitoring"]
     ports:
       - "3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
     restart: unless-stopped
     networks:
       - llmops_net
@@ -228,3 +240,4 @@ volumes:
   chroma_data:
   mlflow_data:
   pg_data:
+  grafana_data:
