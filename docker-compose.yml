@@ -13,6 +13,12 @@ x-python-service: &python-service
       INCLUDE_LABS: "rag,promptops,schema,review,memory"
       INCLUDE_STUDIO: "true"
   image: llmops-platform-python:latest
+  # Some labs (e.g. memory-lab) connect to ChromaDB at import time with no
+  # retry; if they win the race and start before Chroma is ready, they
+  # crash on startup. Unlike ollama/chromadb/mlflow, these services had no
+  # restart policy at all, so a lost race meant staying dead permanently
+  # instead of just restarting once the dependency was up.
+  restart: unless-stopped
   networks:
     - llmops_net
 

@@ -13,59 +13,61 @@ concurrency:
 permissions:
   contents: read
 
-env:
-  # llmops-common ayrı bir repo. Onu bir org altına taşırsan (ör. llmops-labs)
-  # burayı "llmops-labs/llmops-common" olarak güncelle.
-  LLMOPS_COMMON_REPO: LLMOps-Studio/llmops-common
-
 jobs:
-  lint-and-test:
+  validate-compose:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        python-version: ["3.11", "3.12"]
-
     steps:
-      - name: Checkout rag-benchmark-lab
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-      # --- Cross-repo bağımlılık ---
-      # rag-benchmark-lab, pyproject.toml'da llmops-common'ı deklare etmiyor
-      # (path/git dependency olarak eklenmedi), bu yüzden CI'da ayrıca
-      # checkout edip editable modda kurmamız gerekiyor.
-      - name: Checkout llmops-common (shared SDK)
-        uses: actions/checkout@v4
-        with:
-          repository: ${{ env.LLMOPS_COMMON_REPO }}
-          path: llmops-common-src
+      - name: Validate docker-compose.yml
+        run: docker compose -f docker-compose.yml config -q
 
-      - name: Set up Python ${{ matrix.python-version }}
-        uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python-version }}
-          cache: "pip"
-          cache-dependency-path: pyproject.toml
+      - name: Validate docker-compose.yml + CI override
+        run: docker compose -f docker-compose.yml -f docker-compose.ci.yml config -q
 
-      - name: Install llmops-common (editable)
-        run: pip install -e ./llmops-common-src
+      - name: Validate docker-compose.finwise-eval.yml override
+        run: docker compose -f docker-compose.yml -f docker-compose.finwise-eval.yml config -q
 
-      - name: Install rag-benchmark-lab + dev dependencies
-        run: pip install -e ".[dev]"
+  build-and-smoke-test:
+    runs-on: ubuntu-latest
+    needs: validate-compose
+    steps:
+      - uses: actions/checkout@v4
 
-      - name: Lint (ruff)
-        run: ruff check src/ tests/
+      # This repo has no pyproject.toml/tests of its own -- it's pure
+      # infrastructure (docker-compose.yml + the shared image build). The
+      # real thing worth testing is that the actual stack a user runs
+      # (docker compose up --build) builds and comes up healthy, so that's
+      # what this job does end to end, rather than a meaningless
+      # copy-pasted pytest step from an unrelated repo.
+      - name: Build every service
+        run: docker compose -f docker-compose.yml -f docker-compose.ci.yml build
 
-      - name: Format check (black)
-        run: black --check src/ tests/
+      - name: Start the stack
+        run: docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d
 
-      - name: Type check (mypy, informational)
-        run: mypy src/ || true
+      - name: Wait for services to become healthy
+        run: |
+          for i in $(seq 1 30); do
+            if curl -sf http://localhost:8000/health >/dev/null \
+              && curl -sf http://localhost:5000/health >/dev/null \
+              && curl -sf http://localhost:8088/api/v1/heartbeat >/dev/null; then
+              echo "Stack is up."
+              exit 0
+            fi
+            echo "Waiting for services... ($i/30)"
+            sleep 5
+          done
+          echo "Services never became healthy in time."
+          exit 1
 
-      # ÖNEMLİ: test_benchmark.py MLflowLogger / LLMEvaluator / OllamaClient'ı
-      # tamamen mock'luyor. Bu job hiçbir zaman gerçek Ollama/Chroma/MLflow'a
-      # bağlanmaya çalışmaz — GPU gerektirmez, GitHub-hosted runner'da çalışır.
-      # get_vram_usage_mb() de nvidia-smi bulunamazsa 0.0 dönecek şekilde
-      # zaten try/except ile korunuyor.
-      - name: Run unit tests
-        run: pytest tests/ -v --tb=short
+      - name: Run smoke tests
+        run: ./scripts/smoke_test.sh
+
+      - name: Dump container logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.yml -f docker-compose.ci.yml logs
+
+      - name: Tear down
+        if: always()
+        run: docker compose -f docker-compose.yml -f docker-compose.ci.yml down -v
