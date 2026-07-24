@@ -1,0 +1,12 @@
+# CI-only override for docker-compose.yml.
+#
+# GitHub-hosted runners have no GPU and no nvidia-container-toolkit, so the
+# ollama service's device reservation (see docker-compose.yml) makes
+# `docker compose up` fail outright with "could not select device driver".
+# Ollama itself runs fine on CPU with no models pulled -- CI only needs it
+# reachable, not fast -- so this strips the GPU reservation for CI runs only.
+#
+# Usage: docker compose -f docker-compose.yml -f docker-compose.ci.yml <cmd>
+services:
+  ollama:
+    deploy: !reset null
