@@ -65,6 +65,14 @@ services:
       --default-artifact-root /mlflow/artifacts
       --host 0.0.0.0
       --port 5000
+    environment:
+      # MLflow 3.x rejects requests whose Host header isn't in its allowed
+      # list (DNS-rebinding protection) -- the default list only covers
+      # localhost/private-IP patterns, not Docker service names, so every
+      # other container calling http://mlflow:5000 got a 403 "Invalid Host
+      # header" back. localhost/127.0.0.1 are added for direct host-side
+      # access (browser, curl, smoke_test.sh).
+      - MLFLOW_SERVER_ALLOWED_HOSTS=mlflow:5000,localhost:5000,127.0.0.1:5000
     volumes:
       - mlflow_data:/mlflow
     restart: unless-stopped
