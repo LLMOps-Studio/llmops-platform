@@ -1,0 +1,23 @@
+global:
+  scrape_interval: 15s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # Every python-service lab exposes /metrics via llmops_common's shared
+  # instrumentation helper (standard HTTP metrics for all, plus each lab's
+  # own domain metrics -- e.g. schema-lab's extraction success rate).
+  - job_name: llmops-labs
+    metrics_path: /metrics
+    static_configs:
+      - targets:
+          - studio-core:8000
+          - rag-lab:8000
+          - promptops-lab:8000
+          - schema-lab:8000
+          - review-lab:8000
+          - memory-lab:8000
+        labels:
+          project: llmops-studio
