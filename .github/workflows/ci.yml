@@ -61,6 +61,18 @@ jobs:
           echo "Services never became healthy in time."
           exit 1
 
+      - name: Show service state and logs on failure
+        if: failure()
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.ci.yml ps -a
+          for svc in studio-core mlflow chromadb postgres; do
+            echo "===== $svc ====="
+            docker compose -f docker-compose.yml -f docker-compose.ci.yml logs --tail=60 "$svc" || true
+          done
+          for url in http://localhost:8000/health http://localhost:5000/health http://localhost:8088/api/v1/heartbeat; do
+            echo "$url -> $(curl -s -o /dev/null -w '%{http_code}' "$url")"
+          done
+
       - name: Run smoke tests
         run: ./scripts/smoke_test.sh
 
