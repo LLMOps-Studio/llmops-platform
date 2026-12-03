@@ -43,6 +43,30 @@ check "ChromaDB"       "$BASE:8088/api/v1/heartbeat"
 check "MLflow"        "$BASE:5000/health"
 
 echo
+echo "== LLM gateway =="
+check "Gateway"        "$BASE:8080/health" "healthy"
+ADMIN_KEY=$(sed -n 's/^LLM_API_KEY=//p' "$(dirname "$0")/../gateway/keys/admin.env" 2>/dev/null)
+expect_status() {
+  local name="$1" want="$2"; shift 2
+  got=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$@")
+  if [ "$got" = "$want" ]; then echo "✅ $name"; else
+    echo "❌ $name -- expected HTTP $want, got $got"; FAILURES=$((FAILURES + 1)); fi
+}
+CHAT='{"model":"mock","messages":[{"role":"user","content":"ping"}]}'
+expect_status "Gateway rejects a request without a key" 401 \
+  -H 'content-type: application/json' -d "$CHAT" "$BASE:8080/v1/chat/completions"
+expect_status "Gateway serves the mock model with a key" 200 \
+  -H "Authorization: Bearer $ADMIN_KEY" -H 'content-type: application/json' \
+  -d "$CHAT" "$BASE:8080/v1/chat/completions"
+if [ "$(curl -fsS --max-time 5 "$BASE:8080/health" | grep -o '"egress_mode":"[a-z-]*"')" = '"egress_mode":"local-only"' ]; then
+  expect_status "Gateway blocks a remote provider in local-only mode" 403 \
+    -H "Authorization: Bearer $ADMIN_KEY" -H 'content-type: application/json' \
+    -d '{"model":"groq-llama-3.3-70b","messages":[{"role":"user","content":"x"}]}' \
+    "$BASE:8080/v1/chat/completions"
+fi
+check "Labs reach models only through the gateway" "$BASE:8000/api/v1/models" "mock"
+
+echo
 echo "== Python services (health endpoints) =="
 check "Studio Core"    "$BASE:8000/health" "healthy"
 check "RAG Lab"        "$BASE:8002/health" "healthy"

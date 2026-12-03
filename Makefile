@@ -2,10 +2,14 @@
 # LLMOps Platform Orchestration
 # =============================================================================
 
-.PHONY: up down clean logs smoke
+.PHONY: up down clean logs smoke keys egress-test
 
-# Start the full stack (infrastructure, labs, Studio, UI, monitoring)
-up:
+# Create the gateway API keys (does nothing when they exist)
+keys:
+	./scripts/init_gateway_keys.sh
+
+# Start the full stack (gateway, infrastructure, labs, Studio, UI, monitoring)
+up: keys
 	docker compose up -d
 
 # Stop and remove all containers
@@ -23,3 +27,7 @@ logs:
 # Check every service end to end
 smoke:
 	./scripts/smoke_test.sh
+
+# Run the stack on a network without internet access and prove it still works
+egress-test:
+	./scripts/egress_test.sh

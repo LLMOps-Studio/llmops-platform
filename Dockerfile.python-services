@@ -85,6 +85,12 @@ COPY entrypoint.sh /entrypoint.sh
 COPY --from=builder /tmp/llmops-studio/projects.yaml /app/projects.yaml
 ENV PATH=/root/.local/bin:$PATH
 ENV PROJECTS_CONFIG_PATH=/app/projects.yaml
+# No telemetry leaves the host (local-only deployments).
+ENV ANONYMIZED_TELEMETRY=false \
+    DEEPEVAL_TELEMETRY_OPT_OUT=YES \
+    POSTHOG_DISABLED=1 \
+    DO_NOT_TRACK=1 \
+    MLFLOW_DISABLE_TELEMETRY=true
 RUN chmod +x /entrypoint.sh
 EXPOSE 8000
 ENTRYPOINT ["/entrypoint.sh"]

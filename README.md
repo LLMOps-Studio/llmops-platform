@@ -9,6 +9,8 @@
 
 ## Recent Updates
 
+- **All LLM calls go through [llmops-gateway](https://github.com/LLMOps-Studio/llmops-gateway).** Every lab and studio-core has its own API key (`make keys`), so p50/p95 latency, tokens and 429s are visible per service in Prometheus. `EGRESS_MODE=local-only` (default) blocks remote providers. `make egress-test` runs the stack on a network without internet access and checks that every service still operates.
+- Telemetry is off in every image: Python libraries, MLflow and Grafana send no usage data.
 - GPU passthrough (`deploy.resources.reservations.devices`) added to the Ollama service; ChromaDB's port standardized to `8000` across the whole ecosystem.
 - Postgres (MLflow backend), Prometheus and Grafana start with the rest of the stack; Grafana listens on host port `3001` so it does not collide with the Vite dev server on `3000`.
 - `studio-core` + `studio-ui` (LLMOps Studio, the DAG-based evaluation engine and its React frontend) are now first-class services in this compose file, alongside the five independent labs.
@@ -84,8 +86,9 @@ flowchart TB
 All services start with one command. MLflow needs Postgres, so Postgres is not optional:
 
 ```bash
-make up      # same as: docker compose up -d
-make smoke   # end-to-end check of every service
+make up           # creates gateway keys, then docker compose up -d
+make smoke        # end-to-end check of every service
+make egress-test  # run the stack without internet access
 make down
 ```
 
@@ -97,7 +100,9 @@ This table is the **single reference for the whole ecosystem** — every lab's o
 
 | Service | Host Port | Container Port | Purpose |
 |---|---|---|---|
-| Ollama | `11435` | `11434` | LLM inference (GGUF models) |
+| LLM Gateway | `8080` | `8080` | Single entry point for LLM calls: keys, limits, egress, metrics |
+| Ollama | `11435` | `11434` | LLM inference (GGUF models); labs reach it only through the gateway |
+| Valkey | — | `6379` | Gateway rate-limit and token counters (internal only) |
 | ChromaDB | `8088` | `8000` | Vector store |
 | MLflow | `5000` | `5000` | Experiment/run tracking |
 | Studio Core API | `8000` | `8000` | DAG execution engine |
@@ -120,7 +125,17 @@ This table is the **single reference for the whole ecosystem** — every lab's o
 git clone https://github.com/LLMOps-Studio/llmops-platform.git
 cd llmops-platform
 cp .env.example .env
+./scripts/init_gateway_keys.sh   # one API key per service + an admin key (gateway/keys/, git-ignored)
 docker compose up --build
+```
+
+`make up` creates the keys and starts the stack in one step. Your admin key is in `gateway/keys/admin.env`:
+
+```bash
+KEY=$(sed -n 's/^LLM_API_KEY=//p' gateway/keys/admin.env)
+curl -s localhost:8080/v1/chat/completions -H "Authorization: Bearer $KEY" \
+  -H 'content-type: application/json' \
+  -d '{"model":"mock","messages":[{"role":"user","content":"ping"}]}'
 ```
 
 This single command brings up Ollama, ChromaDB, MLflow, Studio Core + UI, and all five labs. The first build pulls and installs `llmops-common` + every lab + `llmops-studio` from GitHub **once**, into one shared image (`llmops-platform-python`) — `studio-core` and the five lab services all reuse it, so it's one heavy dependency resolution, not six. Subsequent builds are cached at the Docker layer level.

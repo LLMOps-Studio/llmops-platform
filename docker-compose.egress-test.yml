@@ -1,0 +1,12 @@
+# Egress test override: the stack network has no route to the internet.
+#
+# Docker gives an `internal: true` network no external gateway, so no
+# container can open a connection outside the host. scripts/egress_test.sh
+# starts the stack with this override and checks that every service still
+# operates. This is the evidence for the claim "no data leaves the host".
+#
+# Host ports do not operate on an internal network; the test runs its
+# checks inside the containers (docker compose exec).
+networks:
+  llmops_net:
+    internal: true

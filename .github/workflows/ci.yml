@@ -19,6 +19,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Create gateway API keys
+        run: ./scripts/init_gateway_keys.sh
+
       - name: Validate docker-compose.yml
         run: docker compose -f docker-compose.yml config -q
 
@@ -27,6 +30,9 @@ jobs:
 
       - name: Validate docker-compose.host-ollama.yml override
         run: docker compose -f docker-compose.yml -f docker-compose.host-ollama.yml config -q
+
+      - name: Validate docker-compose.egress-test.yml override
+        run: docker compose -f docker-compose.yml -f docker-compose.egress-test.yml config -q
 
   build-and-smoke-test:
     runs-on: ubuntu-latest
@@ -40,6 +46,9 @@ jobs:
       # (docker compose up --build) builds and comes up healthy, so that's
       # what this job does end to end, rather than a meaningless
       # copy-pasted pytest step from an unrelated repo.
+      - name: Create gateway API keys
+        run: ./scripts/init_gateway_keys.sh
+
       - name: Build every service
         run: docker compose -f docker-compose.yml -f docker-compose.ci.yml build
 
@@ -50,6 +59,7 @@ jobs:
         run: |
           for i in $(seq 1 30); do
             if curl -sf http://localhost:8000/health >/dev/null \
+              && curl -sf http://localhost:8080/health >/dev/null \
               && curl -sf http://localhost:5000/health >/dev/null \
               && curl -sf http://localhost:8088/api/v1/heartbeat >/dev/null; then
               echo "Stack is up."
@@ -65,7 +75,7 @@ jobs:
         if: failure()
         run: |
           docker compose -f docker-compose.yml -f docker-compose.ci.yml ps -a
-          for svc in studio-core mlflow chromadb postgres; do
+          for svc in gateway studio-core mlflow chromadb postgres; do
             echo "===== $svc ====="
             docker compose -f docker-compose.yml -f docker-compose.ci.yml logs --tail=60 "$svc" || true
           done
@@ -75,6 +85,12 @@ jobs:
 
       - name: Run smoke tests
         run: ./scripts/smoke_test.sh
+
+      # Same images, network without internet: every service must still work.
+      - name: Egress test (internal network)
+        env:
+          COMPOSE_EXTRA: -f docker-compose.ci.yml
+        run: ./scripts/egress_test.sh
 
       - name: Dump container logs on failure
         if: failure()
