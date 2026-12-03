@@ -60,7 +60,8 @@ services:
       - llmops_net
 
   mlflow:
-    image: ghcr.io/mlflow/mlflow:v3.7.0
+    build: ./mlflow
+    image: llmops-platform-mlflow:3.7.0
     container_name: llmops-platform_mlflow
     ports:
       - "5000:5000"
