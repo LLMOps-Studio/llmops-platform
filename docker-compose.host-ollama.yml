@@ -1,0 +1,40 @@
+# Host Ollama mode.
+#
+# Default `docker compose up` starts the stack's own Ollama
+# (host port 11435) with the demo models. Use this override when the model
+# to evaluate is already served by another Ollama on the host machine
+# (for example a fine-tuned model from a different project). Running two
+# loaded Ollama instances at once is not realistic on a small GPU.
+#
+# Every lab is pointed at the host Ollama. The stack's own ollama container
+# still starts but stays idle; stop it with `docker compose stop ollama`.
+#
+# See scripts/eval_model.sh, which checks the host Ollama, brings the stack
+# up with this override and runs the smoke test.
+#
+# Usage:
+#   HOST_OLLAMA_URL=http://host.docker.internal:11434 \
+#   docker compose -f docker-compose.yml -f docker-compose.host-ollama.yml up -d
+#
+# host.docker.internal is built into Docker Desktop. On Linux Docker Engine
+# (20.10+) it needs the extra_hosts entry below; it is harmless elsewhere.
+
+x-host-ollama-env: &host-ollama-env
+  extra_hosts:
+    - "host.docker.internal:host-gateway"
+  environment:
+    - OLLAMA_HOST=${HOST_OLLAMA_URL:-http://host.docker.internal:11434}
+
+services:
+  studio-core:
+    <<: *host-ollama-env
+  rag-lab:
+    <<: *host-ollama-env
+  promptops-lab:
+    <<: *host-ollama-env
+  schema-lab:
+    <<: *host-ollama-env
+  review-lab:
+    <<: *host-ollama-env
+  memory-lab:
+    <<: *host-ollama-env

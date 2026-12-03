@@ -1,7 +1,6 @@
 # -----------------------------------------------------------------------------
 # LLMOps Platform - Centralized Infrastructure Composition
 # -----------------------------------------------------------------------------
-version: '3.8'
 
 x-python-service: &python-service
   build:
@@ -27,7 +26,7 @@ services:
   # 1. CORE LLM & STATE INFRASTRUCTURE
   # ==========================================
   ollama:
-    image: ollama/ollama:latest
+    image: ollama/ollama:0.32.0
     container_name: llmops-platform_ollama
     ports:
       - "11435:11434"
@@ -61,7 +60,8 @@ services:
       - llmops_net
 
   mlflow:
-    image: ghcr.io/mlflow/mlflow:latest
+    build: ./mlflow
+    image: llmops-platform-mlflow:3.7.0
     container_name: llmops-platform_mlflow
     ports:
       - "5000:5000"
@@ -205,7 +205,7 @@ services:
       - llmops_net
 
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:v3.5.0
     container_name: llmops-platform_prometheus
     ports:
       - "9090:9090"
@@ -216,10 +216,10 @@ services:
       - llmops_net
 
   grafana:
-    image: grafana/grafana:latest
+    image: grafana/grafana:12.1.0
     container_name: llmops-platform_grafana
     ports:
-      - "3000:3000"
+      - "3001:3000"
     volumes:
       - grafana_data:/var/lib/grafana
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
