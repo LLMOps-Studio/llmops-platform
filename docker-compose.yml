@@ -47,7 +47,7 @@ services:
 
   # Every LLM call of the stack goes through the gateway: API keys, rate and
   # token limits, egress control and p50/p95 metrics per service.
-  # Create the keys first: ./scripts/init_gateway_keys.sh (make up does it).
+  # Create the keys first: python3 scripts/gateway_keys.py (make up does it).
   gateway:
     build:
       context: https://github.com/LLMOps-Studio/llmops-gateway.git#main

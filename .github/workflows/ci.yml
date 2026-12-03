@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Create gateway API keys
-        run: ./scripts/init_gateway_keys.sh
+        run: python3 scripts/gateway_keys.py
 
       - name: Validate docker-compose.yml
         run: docker compose -f docker-compose.yml config -q
@@ -47,7 +47,7 @@ jobs:
       # what this job does end to end, rather than a meaningless
       # copy-pasted pytest step from an unrelated repo.
       - name: Create gateway API keys
-        run: ./scripts/init_gateway_keys.sh
+        run: python3 scripts/gateway_keys.py
 
       - name: Build every service
         run: docker compose -f docker-compose.yml -f docker-compose.ci.yml build

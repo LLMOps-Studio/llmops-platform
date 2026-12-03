@@ -6,7 +6,7 @@
 
 # Create the gateway API keys (does nothing when they exist)
 keys:
-	./scripts/init_gateway_keys.sh
+	python3 scripts/gateway_keys.py
 
 # Start the full stack (gateway, infrastructure, labs, Studio, UI, monitoring)
 up: keys

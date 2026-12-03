@@ -125,7 +125,7 @@ This table is the **single reference for the whole ecosystem** — every lab's o
 git clone https://github.com/LLMOps-Studio/llmops-platform.git
 cd llmops-platform
 cp .env.example .env
-./scripts/init_gateway_keys.sh   # one API key per service + an admin key (gateway/keys/, git-ignored)
+python3 scripts/gateway_keys.py  # one API key per service + an admin key (gateway/keys/, git-ignored)
 docker compose up --build
 ```
 
