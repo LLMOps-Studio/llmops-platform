@@ -53,12 +53,12 @@ check "Memory Lab"     "$BASE:8006/health" "healthy"
 
 echo
 echo "== Regression checks for previously-broken endpoints =="
-check "Project Context dropdown (Faz 1 fix)" "$BASE:8000/api/v1/projects" "finwise-scribe"
-check "Model discovery reads OLLAMA_HOST (Faz 1 fix)" "$BASE:8000/api/v1/models" "models"
-check "Dashboard aggregation (Faz 1 fix)" "$BASE:8000/api/v1/dashboard" "runs"
+check "Project Context dropdown" "$BASE:8000/api/v1/projects" "support-refund-bot"
+check "Model discovery reads OLLAMA_HOST" "$BASE:8000/api/v1/models" "models"
+check "Dashboard aggregation" "$BASE:8000/api/v1/dashboard" "runs"
 
 echo
-echo "== UI runtime config (Faz 2 fix) =="
+echo "== UI runtime config =="
 check "config.js is generated (not the empty default)" "$BASE:5173/config.js" "STUDIO_CORE_URL"
 
 echo
@@ -69,7 +69,7 @@ if [ "$FAILURES" -eq 0 ]; then
 else
   echo "$FAILURES check(s) failed. See above."
   echo "Common causes: containers still warming up (wait and re-run), a build"
-  echo "that predates the Faz 0-3 patches (rebuild with --no-cache), or a"
+  echo "that predates the current code (rebuild with --no-cache), or a"
   echo "genuinely new regression."
   exit 1
 fi

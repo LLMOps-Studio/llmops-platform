@@ -10,7 +10,7 @@
 ## Recent Updates
 
 - GPU passthrough (`deploy.resources.reservations.devices`) added to the Ollama service; ChromaDB's port standardized to `8000` across the whole ecosystem.
-- `monitoring` profile makes Postgres/Prometheus/Grafana optional (saves RAM on constrained hardware).
+- Postgres (MLflow backend), Prometheus and Grafana start with the rest of the stack; Grafana listens on host port `3001` so it does not collide with the Vite dev server on `3000`.
 - `studio-core` + `studio-ui` (LLMOps Studio, the DAG-based evaluation engine and its React frontend) are now first-class services in this compose file, alongside the five independent labs.
 - Fixed a set of Docker build issues that previously made `docker compose up` fail or hang: broken sibling-package dependency resolution, wrong `uvicorn` entrypoints, host/container port mismatches, and a missing `.dockerignore` on the UI (was shipping a 300MB `node_modules` into every build context).
 - **Removed micromamba/conda-forge entirely** from all six Python services. Every lab's `environment.yml` was installing a full conda-forge `numpy/pandas/scipy/pyarrow/faiss-cpu` stack (~2-2.5GB of BLAS/LAPACK-heavy packages) that was either completely unused (`scipy`, `faiss-cpu` — zero imports anywhere in the codebase) or a redundant duplicate of packages already correctly declared as pip dependencies in `pyproject.toml`. Every service now builds on plain `python:3.11-slim` + `pip install .`, cutting per-image size roughly in half and removing the slow conda solver step from every build.
@@ -38,10 +38,10 @@ flowchart TB
         Ollama["🦙 Ollama<br/>:11435→11434<br/>LLM inference"]
         Chroma["🗂️ ChromaDB<br/>:8088→8000<br/>Vector store"]
         MLflow["📊 MLflow<br/>:5000<br/>Experiment tracking"]
-        subgraph Monitoring["monitoring profile (optional)"]
+        subgraph Monitoring["Monitoring"]
             Postgres["🐘 Postgres<br/>:5432"]
             Prometheus["📈 Prometheus<br/>:9090"]
-            Grafana["📉 Grafana<br/>:3000"]
+            Grafana["📉 Grafana<br/>:3001"]
         end
     end
 
@@ -81,14 +81,13 @@ flowchart TB
     style Labs fill:#1e293b,stroke:#8B5CF6,color:#fff
 ```
 
-**Why "profiles"?** `ollama`, `chromadb`, `mlflow`, `studio-core`, `studio-ui`, and the five labs are always up (default `docker compose up`); `postgres`/`prometheus`/`grafana` only start when explicitly requested, since most local sessions don't need full observability running:
+All services start with one command. MLflow needs Postgres, so Postgres is not optional:
 
 ```bash
-docker compose up -d                        # core services + Studio + all labs
-docker compose --profile monitoring up -d   # + postgres/prometheus/grafana
+make up      # same as: docker compose up -d
+make smoke   # end-to-end check of every service
+make down
 ```
-
-This keeps 16GB-RAM machines from running services nobody's using in a given session.
 
 ---
 
@@ -110,9 +109,8 @@ This table is the **single reference for the whole ecosystem** — every lab's o
 | Memory Lab | `8006` | `8000` | Conversational memory |
 | Postgres *(optional)* | `5432` | `5432` | Structured data for Schema Lab |
 | Prometheus *(optional)* | `9090` | `9090` | Metrics collection |
-| Grafana *(optional)* | `3000` | `3000` | Dashboards |
+| Grafana | `3001` | `3000` | Dashboards |
 
-> ⚠️ **Grafana vs. native Vite dev server**: Grafana's `monitoring`-profile port (`3000`) collides with `npm run dev`'s default Vite port (also `3000`) if you run both at once outside Docker. This is a known, low-priority conflict — either run the UI via Docker (port `5173`) or don't enable the `monitoring` profile while doing native frontend dev.
 
 ---
 
@@ -182,7 +180,7 @@ Then open `http://localhost:5173` for the Studio canvas, or hit any lab's port d
 | Need | What changes |
 |---|---|
 | Move to Kubernetes | Replace `docker-compose.yml` with `k3s` manifests — service topology stays the same |
-| Add a monitoring tool | Add it to the `monitoring` profile; network topology is unaffected |
+| Add a monitoring tool | Add a service on `llmops_net`; network topology is unaffected |
 | Multi-GPU / remote inference | Change the `OLLAMA_HOST` env var — every lab picks up the new address automatically |
 
 ---
@@ -190,5 +188,4 @@ Then open `http://localhost:5173` for the Studio canvas, or hit any lab's port d
 ## Roadmap
 
 - [ ] Self-hosted Langfuse (Review Lab only, optional profile)
-- [ ] `make up` / `make up-monitoring` / `make down` shortcuts (Makefile exists, needs documenting)
 - [ ] Commit Grafana dashboards to the repo as JSON once Schema Lab's metrics are finalized
