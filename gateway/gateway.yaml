@@ -1,0 +1,50 @@
+# llmops-gateway configuration for the platform stack.
+# Every lab and studio-core sends its LLM calls here (OLLAMA_HOST=http://gateway:8080).
+# Environment overrides (see docker-compose.yml): EGRESS_MODE, EGRESS_ALLOWLIST,
+# OLLAMA_BASE_URL (host Ollama mode), VALKEY_URL.
+
+egress:
+  # local-only: no data leaves the deployment. Remote providers return 403.
+  mode: local-only
+  allowlist:
+    - api.groq.com
+    - api.anthropic.com
+
+providers:
+  ollama:
+    kind: ollama
+    base_url: http://ollama:11434
+    local: true
+    timeout_s: 600
+  mock:
+    kind: mock
+    local: true
+    latency_ms: {p50: 300, p95: 900}
+  groq:
+    kind: openai_compat
+    base_url: https://api.groq.com/openai/v1
+    api_key_env: GROQ_API_KEY
+    local: false
+  anthropic:
+    kind: anthropic
+    base_url: https://api.anthropic.com
+    api_key_env: ANTHROPIC_API_KEY
+    local: false
+
+# Any model name without an alias goes to the stack's Ollama.
+default_provider: ollama
+
+models:
+  mock: {provider: mock}
+  groq-llama-3.3-70b: {provider: groq, model: llama-3.3-70b-versatile}
+  claude-haiku: {provider: anthropic, model: claude-haiku-5-5}
+
+limits:
+  # Batch evaluations send many requests; per-key values in keys.yaml can be lower.
+  max_input_tokens: 16384
+  max_output_tokens: 4096
+  default_rpm: 600
+  default_daily_tokens: 5000000
+
+# GATEWAY_KEYS_FILE in docker-compose.yml sets the keys file path.
+require_auth: true

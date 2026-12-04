@@ -18,6 +18,8 @@ x-python-service: &python-service
   # restart policy at all, so a lost race meant staying dead permanently
   # instead of just restarting once the dependency was up.
   restart: unless-stopped
+  depends_on:
+    - gateway
   networks:
     - llmops_net
 
@@ -40,6 +42,43 @@ services:
             - driver: nvidia
               count: all
               capabilities: [gpu]
+    networks:
+      - llmops_net
+
+  # Every LLM call of the stack goes through the gateway: API keys, rate and
+  # token limits, egress control and p50/p95 metrics per service.
+  # Create the keys first: python3 scripts/gateway_keys.py (make up does it).
+  gateway:
+    build:
+      context: https://github.com/LLMOps-Studio/llmops-gateway.git#main
+    image: llmops-gateway:local
+    container_name: llmops-platform_gateway
+    ports:
+      - "8080:8080"
+    environment:
+      - GATEWAY_CONFIG=/etc/llmops-gateway/gateway.yaml
+      - GATEWAY_KEYS_FILE=/etc/llmops-gateway/keys/keys.yaml
+      - EGRESS_MODE=${EGRESS_MODE:-local-only}
+      - VALKEY_URL=redis://valkey:6379/0
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+    volumes:
+      - ./gateway/gateway.yaml:/etc/llmops-gateway/gateway.yaml:ro
+      - ./gateway/keys/keys.yaml:/etc/llmops-gateway/keys/keys.yaml:ro
+    depends_on:
+      - ollama
+      - valkey
+    restart: unless-stopped
+    networks:
+      - llmops_net
+
+  # Valkey (BSD-3, Redis-protocol compatible): shared rate-limit and token
+  # counters for the gateway. No host port.
+  valkey:
+    image: valkey/valkey:8.1.4-alpine
+    container_name: llmops-platform_valkey
+    command: ["valkey-server", "--save", "", "--appendonly", "no"]
+    restart: unless-stopped
     networks:
       - llmops_net
 
@@ -79,6 +118,8 @@ services:
       # header" back. localhost/127.0.0.1 are added for direct host-side
       # access (browser, curl, smoke_test.sh).
       - MLFLOW_SERVER_ALLOWED_HOSTS=mlflow:5000,localhost:5000,127.0.0.1:5000
+      - MLFLOW_DISABLE_TELEMETRY=true
+      - DO_NOT_TRACK=1
     volumes:
       - mlflow_data:/mlflow
     depends_on:
@@ -93,10 +134,11 @@ services:
   # ==========================================
   studio-core:
     <<: *python-service
+    env_file: gateway/keys/studio-core.env
     container_name: llmops-platform_studio_core
     environment:
       - APP_MODULE=llmops_studio.app:app
-      - OLLAMA_HOST=http://ollama:11434
+      - OLLAMA_HOST=http://gateway:8080
       - MLFLOW_TRACKING_URI=http://mlflow:5000
       - CHROMA_HOST=chromadb
       - CHROMA_PORT=8000
@@ -105,17 +147,18 @@ services:
     ports:
       - "8000:8000"
     depends_on:
-      - ollama
+      - gateway
       - mlflow
       - review-lab
       - memory-lab
 
   rag-lab:
     <<: *python-service
+    env_file: gateway/keys/rag-lab.env
     container_name: llmops-platform_rag_lab
     environment:
       - APP_MODULE=rag_benchmark_lab.api:app
-      - OLLAMA_HOST=http://ollama:11434
+      - OLLAMA_HOST=http://gateway:8080
       - MLFLOW_TRACKING_URI=http://mlflow:5000
       - CHROMA_HOST=chromadb
       - CHROMA_PORT=8000
@@ -124,39 +167,43 @@ services:
 
   promptops-lab:
     <<: *python-service
+    env_file: gateway/keys/promptops-lab.env
     container_name: llmops-platform_promptops_lab
     environment:
       - APP_MODULE=promptops_lab.api:app
-      - OLLAMA_HOST=http://ollama:11434
+      - OLLAMA_HOST=http://gateway:8080
       - MLFLOW_TRACKING_URI=http://mlflow:5000
     ports:
       - "8003:8000"
 
   schema-lab:
     <<: *python-service
+    env_file: gateway/keys/schema-lab.env
     container_name: llmops-platform_schema_lab
     environment:
       - APP_MODULE=schema_lab.api:app
-      - OLLAMA_HOST=http://ollama:11434
+      - OLLAMA_HOST=http://gateway:8080
       - MLFLOW_TRACKING_URI=http://mlflow:5000
     ports:
       - "8004:8000"
 
   review-lab:
     <<: *python-service
+    env_file: gateway/keys/review-lab.env
     container_name: llmops-platform_review_lab
     environment:
       - APP_MODULE=review_lab.api:app
-      - OLLAMA_HOST=http://ollama:11434
+      - OLLAMA_HOST=http://gateway:8080
     ports:
       - "8005:8000"
 
   memory-lab:
     <<: *python-service
+    env_file: gateway/keys/memory-lab.env
     container_name: llmops-platform_memory_lab
     environment:
       - APP_MODULE=memory_lab.api:app
-      - OLLAMA_HOST=http://ollama:11434
+      - OLLAMA_HOST=http://gateway:8080
       - MLFLOW_TRACKING_URI=http://mlflow:5000
       - CHROMA_HOST=chromadb
       - CHROMA_PORT=8000
@@ -220,6 +267,12 @@ services:
     container_name: llmops-platform_grafana
     ports:
       - "3001:3000"
+    environment:
+      # No usage reports or update checks leave the host.
+      - GF_ANALYTICS_REPORTING_ENABLED=false
+      - GF_ANALYTICS_CHECK_FOR_UPDATES=false
+      - GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES=false
+      - GF_ANALYTICS_FEEDBACK_LINKS_ENABLED=false
     volumes:
       - grafana_data:/var/lib/grafana
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
