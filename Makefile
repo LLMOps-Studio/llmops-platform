@@ -2,11 +2,18 @@
 # LLMOps Platform Orchestration
 # =============================================================================
 
-.PHONY: up down clean logs smoke keys egress-test
+.PHONY: up down clean logs smoke keys egress-test studio-db
 
-# Create the gateway API keys (does nothing when they exist)
+# Create the gateway API keys and the stack secrets (does nothing when they exist)
 keys:
 	python3 scripts/gateway_keys.py
+	python3 scripts/stack_secrets.py
+
+# Create the studio database and role in a Postgres volume that existed
+# before studio-core used Postgres (a new volume gets them at first start)
+studio-db: keys
+	docker compose up -d postgres
+	docker compose exec -T postgres sh /docker-entrypoint-initdb.d/10-studio.sh
 
 # Start the full stack (gateway, infrastructure, labs, Studio, UI, monitoring)
 up: keys

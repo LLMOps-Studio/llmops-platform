@@ -13,6 +13,7 @@ FILES="-f docker-compose.yml ${COMPOSE_EXTRA:-} -f docker-compose.egress-test.ym
 DC="docker compose $FILES"
 
 python3 scripts/gateway_keys.py >/dev/null
+python3 scripts/stack_secrets.py >/dev/null
 # The network must be created again with internal: true.
 docker compose -f docker-compose.yml ${COMPOSE_EXTRA:-} down --remove-orphans >/dev/null 2>&1
 $DC up -d --no-build || exit 1

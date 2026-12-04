@@ -82,6 +82,46 @@ check "Model discovery reads OLLAMA_HOST" "$BASE:8000/api/v1/models" "models"
 check "Dashboard aggregation" "$BASE:8000/api/v1/dashboard" "runs"
 
 echo
+echo "== Studio release gate (studio-core, Postgres, Valkey, Celery worker, gateway) =="
+SECRETS="$(dirname "$0")/../secrets/studio.env"
+ADMIN_PASSWORD=$(sed -n 's/^STUDIO_ADMIN_PASSWORD=//p' "$SECRETS" 2>/dev/null)
+JAR=$(mktemp)
+if curl -fsS --max-time 10 -c "$JAR" -H 'content-type: application/json' \
+    -d "{\"username\":\"admin\",\"password\":\"$ADMIN_PASSWORD\"}" \
+    "$BASE:8000/api/v1/auth/login" >/dev/null; then
+  echo "✅ Studio admin sign-in"
+  CSRF=$(awk '$6 == "studio_csrf" {print $7}' "$JAR")
+  studio_post() {
+    curl -sS --max-time 10 -b "$JAR" -H "X-CSRF-Token: $CSRF" \
+      -H 'content-type: application/json' -d "$2" "$BASE:8000$1"
+  }
+  AGENT="smoke-$(date +%s)"
+  studio_post /api/v1/teams '{"slug":"smoke","name":"Smoke test"}' >/dev/null
+  studio_post /api/v1/teams/smoke/agents "{\"slug\":\"$AGENT\",\"type\":\"rag\"}" >/dev/null
+  studio_post "/api/v1/teams/smoke/agents/$AGENT/versions" \
+    '{"model":"mock","prompt":{"name":"smoke","template":"Context: {context}\nQuestion: {question}"}}' >/dev/null
+  GATE_ID=$(studio_post "/api/v1/teams/smoke/agents/$AGENT/versions/1/gates" '{"suite":"rag"}' \
+    | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
+  VERDICT=""
+  for _ in $(seq 60); do
+    VERDICT=$(curl -fsS --max-time 5 -b "$JAR" "$BASE:8000/api/v1/gates/$GATE_ID" \
+      | sed -n 's/.*"verdict":"\([A-Z_]*\)".*/\1/p')
+    [ -n "$VERDICT" ] && break
+    sleep 2
+  done
+  if [ "$VERDICT" = "PASS" ]; then
+    echo "✅ Gate run through the worker: PASS (gate $GATE_ID)"
+  else
+    echo "❌ Gate run through the worker -- verdict '${VERDICT:-none after 120 s}' (gate ${GATE_ID:-?})"
+    FAILURES=$((FAILURES + 1))
+  fi
+else
+  echo "❌ Studio admin sign-in -- check $SECRETS and the studio-core logs"
+  FAILURES=$((FAILURES + 1))
+fi
+rm -f "$JAR"
+
+echo
 echo "== UI runtime config =="
 check "config.js is generated (not the empty default)" "$BASE:5173/config.js" "STUDIO_CORE_URL"
 

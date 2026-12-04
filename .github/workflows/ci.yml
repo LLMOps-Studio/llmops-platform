@@ -19,8 +19,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Create gateway API keys
-        run: python3 scripts/gateway_keys.py
+      - name: Create gateway API keys and stack secrets
+        run: make keys
 
       - name: Validate docker-compose.yml
         run: docker compose -f docker-compose.yml config -q
@@ -46,8 +46,8 @@ jobs:
       # (docker compose up --build) builds and comes up healthy, so that's
       # what this job does end to end, rather than a meaningless
       # copy-pasted pytest step from an unrelated repo.
-      - name: Create gateway API keys
-        run: python3 scripts/gateway_keys.py
+      - name: Create gateway API keys and stack secrets
+        run: make keys
 
       - name: Build every service
         run: docker compose -f docker-compose.yml -f docker-compose.ci.yml build

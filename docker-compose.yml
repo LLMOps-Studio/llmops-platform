@@ -132,13 +132,19 @@ services:
   # 2. PYTHON SERVICES -- ONE SHARED IMAGE
   #    (llmops-common + all labs + studio, pulled from GitHub, built once)
   # ==========================================
+  # studio-core: API, auth, registry, gates. Runs go to the Celery workers.
   studio-core:
     <<: *python-service
-    env_file: gateway/keys/studio-core.env
+    env_file: &studio-env
+      - gateway/keys/studio-core.env
+      - secrets/studio.env
     container_name: llmops-platform_studio_core
-    environment:
+    environment: &studio-environment
       - APP_MODULE=llmops_studio.app:app
       - OLLAMA_HOST=http://gateway:8080
+      - GATEWAY_URL=http://gateway:8080
+      - STUDIO_EXECUTOR=celery
+      - VALKEY_URL=redis://valkey:6379/1
       - MLFLOW_TRACKING_URI=http://mlflow:5000
       - CHROMA_HOST=chromadb
       - CHROMA_PORT=8000
@@ -148,9 +154,35 @@ services:
       - "8000:8000"
     depends_on:
       - gateway
+      - postgres
+      - valkey
       - mlflow
       - review-lab
       - memory-lab
+
+  # Executes workflow and gate runs. Scale out: docker compose up -d
+  # --scale studio-worker=3. The gateway limits the calls per provider,
+  # so more workers do not overload one GPU.
+  studio-worker:
+    <<: *python-service
+    env_file: *studio-env
+    environment: *studio-environment
+    command: ["celery", "-A", "llmops_studio.worker.app", "worker",
+              "-Q", "runs", "--concurrency", "2", "--loglevel", "INFO"]
+    depends_on:
+      - studio-core
+
+  # The schedule: nightly gates of production versions, and the reaper of
+  # runs whose worker died. Run exactly one.
+  studio-beat:
+    <<: *python-service
+    env_file: *studio-env
+    environment: *studio-environment
+    container_name: llmops-platform_studio_beat
+    command: ["celery", "-A", "llmops_studio.worker.app", "beat",
+              "--schedule", "/tmp/celerybeat-schedule", "--loglevel", "INFO"]
+    depends_on:
+      - studio-core
 
   rag-lab:
     <<: *python-service
@@ -189,7 +221,9 @@ services:
 
   review-lab:
     <<: *python-service
-    env_file: gateway/keys/review-lab.env
+    env_file:
+      - gateway/keys/review-lab.env
+      - secrets/review-lab.env
     container_name: llmops-platform_review_lab
     environment:
       - APP_MODULE=review_lab.api:app
@@ -239,14 +273,19 @@ services:
   postgres:
     image: postgres:15-alpine
     container_name: llmops-platform_postgres
+    # Only this host can connect; containers use the network.
     ports:
-      - "5432:5432"
+      - "127.0.0.1:5432:5432"
     environment:
       - POSTGRES_USER=mlflow
       - POSTGRES_PASSWORD=mlflow_secret
       - POSTGRES_DB=mlflow
+    # STUDIO_DB_PASSWORD for the init script that creates the studio
+    # database (postgres/init, runs on a new volume).
+    env_file: secrets/postgres-studio.env
     volumes:
       - pg_data:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
     restart: unless-stopped
     networks:
       - llmops_net
