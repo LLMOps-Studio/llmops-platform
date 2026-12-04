@@ -76,7 +76,8 @@ RUN if [ "${INCLUDE_STUDIO}" = "true" ]; then \
       rm -rf /tmp/llmops-studio && \
       git clone -b ${GIT_REF} https://github.com/${GIT_ORG}/llmops-studio.git /tmp/llmops-studio && \
       cd /tmp/llmops-studio && \
-      pip install --no-cache-dir --default-timeout=1000 --user . ; \
+      pip install --no-cache-dir --default-timeout=1000 --user . && \
+      mkdir -p suites datasets ; \
     fi
 
 FROM python:3.11-slim
