@@ -9,6 +9,8 @@ x-python-service: &python-service
     args:
       GIT_ORG: LLMOps-Studio
       GIT_REF: main
+      # A branch of llmops-studio to build, e.g. for a pull request test.
+      STUDIO_REF: ${STUDIO_REF:-main}
       INCLUDE_LABS: "rag,promptops,schema,review,memory"
       INCLUDE_STUDIO: "true"
   image: llmops-platform-python:latest
@@ -250,13 +252,11 @@ services:
   # ==========================================
   studio-ui:
     build:
-      context: https://github.com/LLMOps-Studio/llmops-studio-ui.git#main
+      context: https://github.com/LLMOps-Studio/llmops-studio-ui.git#${STUDIO_UI_REF:-main}
       dockerfile: Dockerfile
     container_name: llmops-platform_ui
     ports:
       - "5173:80"
-    environment:
-      - VITE_API_BASE_URL=http://localhost:8000/api/v1
     depends_on:
       - studio-core
     networks:
