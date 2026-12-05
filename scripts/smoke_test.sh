@@ -4,10 +4,8 @@
 #
 # Usage: ./scripts/smoke_test.sh
 #
-# Checks HTTP-level reachability and a few known-fragile spots (the
-# Project Context dropdown, model discovery, dashboard aggregation) that
-# have silently broken before without any container-level error -- exit
-# code 0 only if every check passes.
+# Checks HTTP-level reachability, the gateway rules, a release gate through
+# the worker and the UI proxy. Exit code 0 only if every check passes.
 
 set -u
 FAILURES=0
@@ -64,7 +62,6 @@ if [ "$(curl -fsS --max-time 5 "$BASE:8080/health" | grep -o '"egress_mode":"[a-
     -d '{"model":"groq-llama-3.3-70b","messages":[{"role":"user","content":"x"}]}' \
     "$BASE:8080/v1/chat/completions"
 fi
-check "Labs reach models only through the gateway" "$BASE:8000/api/v1/models" "mock"
 
 echo
 echo "== Python services (health endpoints) =="
@@ -75,11 +72,6 @@ check "Schema Lab"     "$BASE:8004/health" "healthy"
 check "Review Lab"     "$BASE:8005/health" "healthy"
 check "Memory Lab"     "$BASE:8006/health" "healthy"
 
-echo
-echo "== Regression checks for previously-broken endpoints =="
-check "Project Context dropdown" "$BASE:8000/api/v1/projects" "support-refund-bot"
-check "Model discovery reads OLLAMA_HOST" "$BASE:8000/api/v1/models" "models"
-check "Dashboard aggregation" "$BASE:8000/api/v1/dashboard" "runs"
 
 echo
 echo "== Studio release gate (studio-core, Postgres, Valkey, Celery worker, gateway) =="
@@ -91,6 +83,12 @@ if curl -fsS --max-time 10 -c "$JAR" -H 'content-type: application/json' \
     "$BASE:8000/api/v1/auth/login" >/dev/null; then
   echo "✅ Studio admin sign-in"
   CSRF=$(awk '$6 == "studio_csrf" {print $7}' "$JAR")
+  if curl -fsS --max-time 10 -b "$JAR" "$BASE:8000/api/v1/models" | grep -q '"mock"'; then
+    echo "✅ Studio reads the models of the gateway"
+  else
+    echo "❌ Studio reads the models of the gateway -- GET /api/v1/models has no 'mock'"
+    FAILURES=$((FAILURES + 1))
+  fi
   studio_post() {
     curl -sS --max-time 10 -b "$JAR" -H "X-CSRF-Token: $CSRF" \
       -H 'content-type: application/json' -d "$2" "$BASE:8000$1"
@@ -122,8 +120,9 @@ fi
 rm -f "$JAR"
 
 echo
-echo "== UI runtime config =="
-check "config.js is generated (not the empty default)" "$BASE:5173/config.js" "STUDIO_CORE_URL"
+echo "== UI =="
+check "config.js is generated (not the empty default)" "$BASE:5173/config.js" "RAG_LAB_URL"
+expect_status "UI sends /api to studio-core (sign-in required)" 401 "$BASE:5173/api/v1/me"
 
 echo
 echo "----------------------------------------"

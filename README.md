@@ -179,12 +179,17 @@ flowchart TB
 
 `entrypoint.sh` reads `APP_MODULE` and runs `uvicorn $APP_MODULE --host 0.0.0.0 --port 8000` — that env var is the only thing that differs between the six containers below the infra level.
 
-**Selecting which labs get built in:** `Dockerfile.python-services` takes an `INCLUDE_LABS` build-arg (comma-separated: `rag,promptops,schema,review,memory`). Trim it if you want a slimmer image for a subset of labs — just note that the old engine routes of `studio-core` (the `labs` extra of `llmops-studio`) import all five, so if `studio-core` is part of your build, `INCLUDE_LABS` needs to stay at the full set until phase C removes those routes. Pin `GIT_REF` to a commit SHA instead of `main` for reproducible builds.
+**Selecting which labs get built in:** `Dockerfile.python-services` takes an `INCLUDE_LABS` build-arg (comma-separated: `rag,promptops,schema,review,memory`). Remove a lab from the list for a smaller image. studio-core calls the labs over HTTP and does not need them in its image. `GIT_REF` sets the branch of all repositories.
 
 ```bash
-docker compose build \
-  --build-arg GIT_REF=<commit-sha> \
-  --build-arg INCLUDE_LABS="rag,promptops,schema,review,memory"
+docker compose build --build-arg GIT_REF=main --build-arg INCLUDE_LABS="rag,schema"
+```
+
+**Test a pull request:** `STUDIO_REF` and `STUDIO_UI_REF` select a branch of llmops-studio and of llmops-studio-ui. The other repositories stay on `main`.
+
+```bash
+STUDIO_REF=<studio branch> STUDIO_UI_REF=<ui branch> docker compose build --no-cache studio-core studio-ui
+STUDIO_REF=<studio branch> STUDIO_UI_REF=<ui branch> make up
 ```
 
 Verify core services are healthy:
