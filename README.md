@@ -102,17 +102,19 @@ This table is the **single reference for the whole ecosystem** — every lab's o
 |---|---|---|---|
 | LLM Gateway | `8080` | `8080` | Single entry point for LLM calls: keys, limits, egress, metrics |
 | Ollama | `11435` | `11434` | LLM inference (GGUF models); labs reach it only through the gateway |
-| Valkey | — | `6379` | Gateway rate-limit and token counters (internal only) |
+| Valkey | — | `6379` | Gateway limits (db 0); Celery queue and run events of studio (db 1). Internal only |
 | ChromaDB | `8088` | `8000` | Vector store |
 | MLflow | `5000` | `5000` | Experiment/run tracking |
-| Studio Core API | `8000` | `8000` | DAG execution engine |
+| Studio Core API | `8000` | `8000` | API, sign-in, agent registry, release gates |
+| Studio worker | — | — | Celery worker: executes workflow and gate runs (scale with `--scale studio-worker=N`) |
+| Studio beat | — | — | Celery beat: nightly gates of production versions, reaper of lost runs |
 | Studio UI | `5173` | `80` (nginx) | React Flow canvas |
 | RAG Benchmark Lab | `8002` | `8000` | Chunking/model grid search |
 | PromptOps Lab | `8003` | `8000` | Prompt A/B regression |
 | Schema Lab | `8004` | `8000` | Structured extraction |
 | Review Lab | `8005` | `8000` | Multi-agent code review |
 | Memory Lab | `8006` | `8000` | Conversational memory |
-| Postgres *(optional)* | `5432` | `5432` | Structured data for Schema Lab |
+| Postgres | `127.0.0.1:5432` | `5432` | MLflow backend and the `studio` database (only this host can connect) |
 | Prometheus *(optional)* | `9090` | `9090` | Metrics collection |
 | Grafana | `3001` | `3000` | Dashboards |
 
@@ -125,11 +127,11 @@ This table is the **single reference for the whole ecosystem** — every lab's o
 git clone https://github.com/LLMOps-Studio/llmops-platform.git
 cd llmops-platform
 cp .env.example .env
-python3 scripts/gateway_keys.py  # one API key per service + an admin key (gateway/keys/, git-ignored)
+make keys          # gateway API keys (gateway/keys/) and stack secrets (secrets/), git-ignored
 docker compose up --build
 ```
 
-`make up` creates the keys and starts the stack in one step. Your admin key is in `gateway/keys/admin.env`:
+`make up` creates the keys and starts the stack in one step. Your gateway admin key is in `gateway/keys/admin.env`:
 
 ```bash
 KEY=$(sed -n 's/^LLM_API_KEY=//p' gateway/keys/admin.env)
@@ -137,6 +139,20 @@ curl -s localhost:8080/v1/chat/completions -H "Authorization: Bearer $KEY" \
   -H 'content-type: application/json' \
   -d '{"model":"mock","messages":[{"role":"user","content":"ping"}]}'
 ```
+
+### Studio sign-in and secrets
+
+`make keys` also writes random secrets. No fixed password is in git.
+
+| File | Contents |
+|---|---|
+| `secrets/studio.env` | The database URL of studio-core and its workers. The first studio admin: user `admin`, password in `STUDIO_ADMIN_PASSWORD`. |
+| `secrets/postgres-studio.env` | The password of the `studio` database role. |
+| `secrets/review-lab.env` | The GitHub webhook secret of review-lab. |
+
+The script does not replace files that exist. Postgres creates the `studio` database when its volume is new. If your Postgres volume existed before this change, run `make studio-db` one time.
+
+`make smoke` signs in as the studio admin and runs a release gate on the mock model. The gate goes through studio-core, Postgres, Valkey, the Celery worker and the gateway.
 
 This single command brings up Ollama, ChromaDB, MLflow, Studio Core + UI, and all five labs. The first build pulls and installs `llmops-common` + every lab + `llmops-studio` from GitHub **once**, into one shared image (`llmops-platform-python`) — `studio-core` and the five lab services all reuse it, so it's one heavy dependency resolution, not six. Subsequent builds are cached at the Docker layer level.
 
@@ -163,7 +179,7 @@ flowchart TB
 
 `entrypoint.sh` reads `APP_MODULE` and runs `uvicorn $APP_MODULE --host 0.0.0.0 --port 8000` — that env var is the only thing that differs between the six containers below the infra level.
 
-**Selecting which labs get built in:** `Dockerfile.python-services` takes an `INCLUDE_LABS` build-arg (comma-separated: `rag,promptops,schema,review,memory`). Trim it if you want a slimmer image for a subset of labs — just note `llmops-studio` imports all five as hard pyproject dependencies, so if `studio-core` is part of your build, `INCLUDE_LABS` needs to stay at the full set. Pin `GIT_REF` to a commit SHA instead of `main` for reproducible builds.
+**Selecting which labs get built in:** `Dockerfile.python-services` takes an `INCLUDE_LABS` build-arg (comma-separated: `rag,promptops,schema,review,memory`). Trim it if you want a slimmer image for a subset of labs — just note that the old engine routes of `studio-core` (the `labs` extra of `llmops-studio`) import all five, so if `studio-core` is part of your build, `INCLUDE_LABS` needs to stay at the full set until phase C removes those routes. Pin `GIT_REF` to a commit SHA instead of `main` for reproducible builds.
 
 ```bash
 docker compose build \

@@ -16,6 +16,10 @@ providers:
     base_url: http://ollama:11434
     local: true
     timeout_s: 600
+    # One GPU: two requests at a time over all gateway replicas. Studio
+    # workers scale out; more requests wait up to 120 s, then get 429.
+    max_concurrency: 2
+    queue_timeout_s: 120
   mock:
     kind: mock
     local: true

@@ -2,7 +2,12 @@
 # Every python-services container runs this same image. APP_MODULE picks
 # which FastAPI app it serves -- set per-service in docker-compose.yml.
 # Example: APP_MODULE=rag_benchmark_lab.api:app
+# A service with a command (the Celery worker and beat) runs that instead.
 set -eu
+
+if [ "$#" -gt 0 ]; then
+  exec "$@"
+fi
 
 if [ -z "${APP_MODULE:-}" ]; then
   echo "APP_MODULE env var is required (e.g. llmops_studio.app:app)" >&2
