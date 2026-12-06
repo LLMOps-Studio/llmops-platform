@@ -9,6 +9,7 @@
 
 ## Recent Updates
 
+- **2026-12: demo.** `make demo` pulls llama3.2:3b and loads sample data: a team, a lead, a viewer and an agent with a weak (v1) and a good (v2) version. [docs/demo.md](docs/demo.md) is a 15-minute script of the full product. `REPO_REFS` builds any repository from a branch. promptops-lab and memory-lab keep their data in volumes.
 - **All LLM calls go through [llmops-gateway](https://github.com/LLMOps-Studio/llmops-gateway).** Every lab and studio-core has its own API key (`make keys`), so p50/p95 latency, tokens and 429s are visible per service in Prometheus. `EGRESS_MODE=local-only` (default) blocks remote providers. `make egress-test` runs the stack on a network without internet access and checks that every service still operates.
 - Telemetry is off in every image: Python libraries, MLflow and Grafana send no usage data.
 - GPU passthrough (`deploy.resources.reservations.devices`) added to the Ollama service; ChromaDB's port standardized to `8000` across the whole ecosystem.
@@ -152,6 +153,14 @@ curl -s localhost:8080/v1/chat/completions -H "Authorization: Bearer $KEY" \
 
 The script does not replace files that exist. Postgres creates the `studio` database when its volume is new. If your Postgres volume existed before this change, run `make studio-db` one time.
 
+### Demo
+
+```bash
+make demo
+```
+
+`make demo` pulls `DEMO_MODEL` (default `llama3.2:3b`) into the stack's Ollama and loads the sample data through the studio API. You can run it again: it does not add items twice. The demo users are `lena` (lead) and `vic` (viewer); their password is `STUDIO_DEMO_PASSWORD` (default `demo-password-1`). Use these users only for a local demo. Follow [docs/demo.md](docs/demo.md) for the script.
+
 `make smoke` signs in as the studio admin and runs a release gate on the mock model. The gate goes through studio-core, Postgres, Valkey, the Celery worker and the gateway.
 
 This single command brings up Ollama, ChromaDB, MLflow, Studio Core + UI, and all five labs. The first build pulls and installs `llmops-common` + every lab + `llmops-studio` from GitHub **once**, into one shared image (`llmops-platform-python`) — `studio-core` and the five lab services all reuse it, so it's one heavy dependency resolution, not six. Subsequent builds are cached at the Docker layer level.
@@ -185,12 +194,16 @@ flowchart TB
 docker compose build --build-arg GIT_REF=main --build-arg INCLUDE_LABS="rag,schema"
 ```
 
-**Test a pull request:** `STUDIO_REF` and `STUDIO_UI_REF` select a branch of llmops-studio and of llmops-studio-ui. The other repositories stay on `main`.
+**Test a pull request:** `STUDIO_REF` and `STUDIO_UI_REF` select a branch of llmops-studio and of llmops-studio-ui. `REPO_REFS` selects branches of the other repositories, as `repository=branch` pairs with commas. A repository that is not in the list stays on `GIT_REF` (`main`).
 
 ```bash
-STUDIO_REF=<studio branch> STUDIO_UI_REF=<ui branch> docker compose build --no-cache studio-core studio-ui
-STUDIO_REF=<studio branch> STUDIO_UI_REF=<ui branch> make up
+export STUDIO_REF=<studio branch> STUDIO_UI_REF=<ui branch>
+export REPO_REFS="schema-lab=<branch>,llmops-common=<branch>"
+docker compose build --no-cache studio-core studio-ui
+make up
 ```
+
+Docker keeps the layer of a branch in its cache. After new commits on the same branch, build with `--no-cache`.
 
 Verify core services are healthy:
 

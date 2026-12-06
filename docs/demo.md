@@ -1,0 +1,81 @@
+# Demo: one agent from the first version to production
+
+This script shows the full product in approximately 15 minutes. It uses a
+real local model (llama3.2:3b). No data goes out of the machine.
+
+## 1. Before the demo
+
+1. Start the stack and load the sample data:
+
+   ```bash
+   make clean && make up && make demo
+   ```
+
+   `make demo` pulls llama3.2:3b (approximately 2 GB, one time) and adds:
+
+   | Item | Value |
+   |---|---|
+   | Team | `support` |
+   | Lead | `lena` (password: `STUDIO_DEMO_PASSWORD`, default `demo-password-1`) |
+   | Viewer | `vic` (same password) |
+   | Agents | `support/refund-bot` (v1, v2), `support/ticket-triage` (no versions) |
+
+2. Get the admin password: `STUDIO_ADMIN_PASSWORD` in `secrets/studio.env`.
+3. Open http://localhost:5173.
+
+> Do not use the demo passwords outside a local demo.
+
+## 2. The script
+
+| Step | Do this | Show this |
+|---|---|---|
+| 1. Cold start | Run `make up`. Open the UI. | All services start with one command. The header shows the gateway and `egress local-only`. |
+| 2. Sign in, How to use | Sign in as `admin`. Open **How to use**. | The release flow in five steps. Hover a term (Wilson, p95): it shows its meaning. The **Getting started** list on the Fleet page ticks steps from real data. |
+| 3. Team, users, agent, version | **Teams**: see `support` with `lena` (lead) and `vic` (viewer). **Agents**: register `support/demo-bot` (chat). On its page, create a version. | A version is a model plus a prompt. The same spec gives the same version (content hash). |
+| 4. Labs | Open each lab. Do one job in each (see section 3). | Each lab is a separate service, a Studio node, and has its own API docs. |
+| 5. Datasets, Prompts | **Datasets**: `suites/chat.jsonl`, 40 items, sha256, used by `chat@1`. **Prompts**: `refund-answer` v1 and v2. | The dataset hash goes into each gate report. A changed file makes old results stale. |
+| 6. Gate: v1 FAIL, v2 PASS | `support/refund-bot` → v1 → suite `chat` → **Run gate**. Then the same for v2. | v1 answers "no" every time: 29/40, lower bound about 0.57 < 0.70 → **FAIL**. v2 states the policy in steps: 36/40, lower bound about 0.77 → **PASS**. Each run takes approximately 1 minute. |
+| 7. Promotion | Sign in as `lena`. v1: **Make candidate** → **Promote to production**: refused. v2: same steps: accepted. | Only a version with a PASS gate goes to production. The refusal names the gate. |
+| 8. Studio | On the gate run page, click **Open in Studio**. Then open a lab and click **Open as Studio node**. | The gate is an ordinary workflow. Lab nodes go into the same canvas. |
+| 9. Observability, egress | Open **Observability**. Then send a call to a remote model (command below the table). | Latency p50/p95/p99 with n per key and model, from the gateway. The remote call gets HTTP 403: in local-only mode no data leaves the machine. |
+| 10. Viewer access | Sign in as `vic`. | The viewer sees the fleet and the reports. There are no Run gate, Promote or Register buttons. |
+
+The remote call of step 9:
+
+```bash
+KEY=$(sed -n 's/^LLM_API_KEY=//p' gateway/keys/admin.env)
+curl -s -o /dev/null -w '%{http_code}\n' localhost:8080/v1/chat/completions \
+  -H "Authorization: Bearer $KEY" -H 'content-type: application/json' \
+  -d '{"model":"claude-haiku","messages":[{"role":"user","content":"ping"}]}'
+# 403
+```
+
+`make egress-test` is the full check: it starts the stack on a network without internet access. It restarts the stack, so do not run it during the demo.
+
+## 3. One job in each lab
+
+| Lab | Job | Expected result |
+|---|---|---|
+| RAG | Choose `llama3.2:3b`. Keep the sample policy text. Click **Run grid**. | Two configurations, a best configuration, p50/p95 and the trade-off chart. |
+| Prompt | Click **Run 5×**. | "5 / 5 identical" (or fewer: determinism). |
+| Schema | Click **Extract**. Then click **Empty-input probe**. | `Dana Kim`, `high`, `ORD-88213`. The probe shows the refusal rate with its interval: a 3B model invents data. |
+| Memory | Send "My name is Elif and I live in Izmir." Then ask "Where do I live?". | The fact shows under **Long-term memory writes**. The answer names Izmir. |
+| Review | Click **Run multi-agent review** on the sample code. | A finding on line 4: SQL injection (bandit B608). The summary starts with it. |
+
+## 4. If something goes wrong
+
+| Problem | Cause | Fix |
+|---|---|---|
+| A lab page says "does not answer" | The lab container did not start. | `docker compose ps`, then `docker compose logs <lab>`. |
+| The model list is empty | The gateway is not ready. | Wait 30 seconds, then reload. |
+| The gate stays in "running" | No worker took the run. | `docker compose logs studio-worker`. |
+| `make demo` fails at sign-in | studio-core is not ready. | Run `make demo` again. It does not add items twice. |
+
+## 5. Automatic check
+
+The UI repository has a Playwright test of this script:
+
+```bash
+cd ../llmops-studio-ui
+E2E_BASE_URL=http://localhost:5173 E2E_PASSWORD=<admin password> npx playwright test e2e/demo.spec.ts
+```

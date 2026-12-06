@@ -2,7 +2,10 @@
 # LLMOps Platform Orchestration
 # =============================================================================
 
-.PHONY: up down clean logs smoke keys egress-test studio-db
+.PHONY: up down clean logs smoke keys egress-test studio-db demo
+
+# The model of the demo agent versions (studio demo data)
+DEMO_MODEL ?= llama3.2:3b
 
 # Create the gateway API keys and the stack secrets (does nothing when they exist)
 keys:
@@ -18,6 +21,14 @@ studio-db: keys
 # Start the full stack (gateway, infrastructure, labs, Studio, UI, monitoring)
 up: keys
 	docker compose up -d
+
+# Pull the demo model and load the sample data: team "support", a lead
+# (lena), a viewer (vic) and refund-bot v1/v2. Safe to run again.
+demo:
+	docker compose exec -T ollama ollama pull $(DEMO_MODEL)
+	./scripts/wait_for.sh http://localhost:8000/health 300
+	docker compose exec -T studio-core python -m llmops_studio.demo
+	@echo "Demo users: lena (lead) and vic (viewer). Password: STUDIO_DEMO_PASSWORD, default demo-password-1."
 
 # Stop and remove all containers
 down:

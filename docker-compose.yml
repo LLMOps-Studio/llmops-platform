@@ -11,6 +11,8 @@ x-python-service: &python-service
       GIT_REF: main
       # A branch of llmops-studio to build, e.g. for a pull request test.
       STUDIO_REF: ${STUDIO_REF:-main}
+      # Branches of the other repositories: "repository=branch,...".
+      REPO_REFS: ${REPO_REFS:-}
       INCLUDE_LABS: "rag,promptops,schema,review,memory"
       INCLUDE_STUDIO: "true"
   image: llmops-platform-python:latest
@@ -207,6 +209,10 @@ services:
       - APP_MODULE=promptops_lab.api:app
       - OLLAMA_HOST=http://gateway:8080
       - MLFLOW_TRACKING_URI=http://mlflow:5000
+      # Saved prompt versions stay over restarts.
+      - PROMPTOPS_PROMPTS_DIR=/data/prompts
+    volumes:
+      - promptops_data:/data
     ports:
       - "8003:8000"
 
@@ -243,6 +249,9 @@ services:
       - MLFLOW_TRACKING_URI=http://mlflow:5000
       - CHROMA_HOST=chromadb
       - CHROMA_PORT=8000
+      - FEEDBACK_DB_PATH=/data/feedback.db
+    volumes:
+      - memory_data:/data
     ports:
       - "8006:8000"
 
@@ -328,6 +337,8 @@ networks:
     name: llmops_net
 
 volumes:
+  promptops_data:
+  memory_data:
   ollama_data:
   chroma_data:
   mlflow_data:

@@ -7,6 +7,9 @@ ARG GIT_REF=main
 # studio-core can build from another branch, e.g. the branch of a pull
 # request, while the other repositories stay on GIT_REF.
 ARG STUDIO_REF=main
+# Other repositories from other branches: "repository=branch,..." (see
+# scripts/repo_ref.sh).
+ARG REPO_REFS=""
 ARG INCLUDE_LABS="rag,promptops,schema,review,memory"
 ARG INCLUDE_STUDIO="true"
 
@@ -18,13 +21,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends git build-essen
 ARG GIT_ORG
 ARG GIT_REF
 ARG STUDIO_REF
+ARG REPO_REFS
 ARG INCLUDE_LABS
 ARG INCLUDE_STUDIO
 
 WORKDIR /build
+COPY scripts/repo_ref.sh /usr/local/bin/repo-ref
 
 # 1. Install llmops-common
-RUN git clone -b ${GIT_REF} https://github.com/${GIT_ORG}/llmops-common.git /tmp/llmops-common && \
+RUN git clone -b "$(repo-ref llmops-common)" https://github.com/${GIT_ORG}/llmops-common.git /tmp/llmops-common && \
     cd /tmp/llmops-common && \
     if [ -f "pyproject.toml" ]; then \
         pip install --no-cache-dir --default-timeout=1000 --user .; \
@@ -46,7 +51,7 @@ RUN set -eu; \
         memory) repo="memory-lab"; dir="memory-lab" ;; \
         *) continue ;; \
       esac; \
-      git clone -b ${GIT_REF} https://github.com/${GIT_ORG}/${repo}.git /tmp/${repo} && \
+      git clone -b "$(repo-ref ${repo})" https://github.com/${GIT_ORG}/${repo}.git /tmp/${repo} && \
       cd /tmp/${repo} && \
       if [ -f "pyproject.toml" ]; then \
           pip install --no-cache-dir --default-timeout=1000 --user .; \
