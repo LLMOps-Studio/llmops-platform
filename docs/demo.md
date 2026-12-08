@@ -25,6 +25,32 @@ real local model (llama3.2:3b). No data goes out of the machine.
 
 > Do not use the demo passwords outside a local demo.
 
+### On a small machine: use a Groq model
+
+A 3B model on a CPU needs minutes for each lab step. On a machine with
+less than 16 GB RAM and no GPU, use a free Groq model. The prompts and
+answers then go to api.groq.com.
+
+1. Get a free API key: https://console.groq.com/keys.
+2. Add the key to `.env`: `GROQ_API_KEY=<your key>`.
+3. Start the stack without the local Ollama and load the sample data:
+
+   ```bash
+   make up-groq && make demo-groq
+   ```
+
+   | Setting | Value |
+   |---|---|
+   | Model of the demo versions | `groq-qwen3.8-27b` (`GROQ_MODEL`) |
+   | Default and judge model of the labs | the same model |
+   | Egress | api.groq.com only (`EGRESS_MODE=allowlist`) |
+   | Requests | 30 per minute (free tier); the gateway spaces them |
+
+4. In each lab, select `groq-qwen3.8-27b` as the model.
+
+On this model, v1 fails the gate and v2 passes it, as on llama3.2:3b.
+A gate run takes approximately 3 minutes because of the request limit.
+
 ## 2. The script
 
 | Step | Do this | Show this |
@@ -70,6 +96,7 @@ curl -s -o /dev/null -w '%{http_code}\n' localhost:8080/v1/chat/completions \
 | The model list is empty | The gateway is not ready. | Wait 30 seconds, then reload. |
 | The gate stays in "running" | No worker took the run. | `docker compose logs studio-worker`. |
 | `make demo` fails at sign-in | studio-core is not ready. | Run `make demo` again. It does not add items twice. |
+| A lab step with a Groq model fails with 502 | The model or judge is a local Ollama model, and Ollama does not run. | Start with `make up-groq`. It sets the Groq model as default. |
 
 ## 5. Automatic check
 
@@ -79,3 +106,6 @@ The UI repository has a Playwright test of this script:
 cd ../llmops-studio-ui
 E2E_BASE_URL=http://localhost:5173 E2E_PASSWORD=<admin password> npx playwright test e2e/demo.spec.ts
 ```
+
+Add `E2E_REAL=1` to also check the verdicts (v1 FAIL, v2 PASS). With a
+Groq model, also add `E2E_MODEL=groq-qwen3.8-27b`.
