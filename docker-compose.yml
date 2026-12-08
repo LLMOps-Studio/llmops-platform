@@ -145,6 +145,7 @@ services:
     container_name: llmops-platform_studio_core
     environment: &studio-environment
       - APP_MODULE=llmops_studio.app:app
+      - FORWARDED_ALLOW_IPS=${STUDIO_UI_IP:-172.28.0.10}
       - OLLAMA_HOST=http://gateway:8080
       - GATEWAY_URL=http://gateway:8080
       - STUDIO_EXECUTOR=celery
@@ -269,7 +270,10 @@ services:
     depends_on:
       - studio-core
     networks:
-      - llmops_net
+      llmops_net:
+        # Fixed address: studio-core trusts X-Forwarded-For only from here,
+        # so the login throttle sees the browser address, not nginx.
+        ipv4_address: ${STUDIO_UI_IP:-172.28.0.10}
 
   # ==========================================
   # 4. MONITORING STACK
@@ -335,6 +339,12 @@ networks:
   llmops_net:
     driver: bridge
     name: llmops_net
+    ipam:
+      config:
+        - subnet: ${LLMOPS_SUBNET:-172.28.0.0/24}
+          # Dynamic addresses come from the upper half only, so the fixed
+          # UI address in the lower half is always free.
+          ip_range: ${LLMOPS_DYNAMIC_RANGE:-172.28.0.128/25}
 
 volumes:
   promptops_data:
