@@ -9,6 +9,10 @@ x-python-service: &python-service
     args:
       GIT_ORG: LLMOps-Studio
       GIT_REF: main
+      # A branch of llmops-studio to build, e.g. for a pull request test.
+      STUDIO_REF: ${STUDIO_REF:-main}
+      # Branches of the other repositories: "repository=branch,...".
+      REPO_REFS: ${REPO_REFS:-}
       INCLUDE_LABS: "rag,promptops,schema,review,memory"
       INCLUDE_STUDIO: "true"
   image: llmops-platform-python:latest
@@ -50,7 +54,7 @@ services:
   # Create the keys first: python3 scripts/gateway_keys.py (make up does it).
   gateway:
     build:
-      context: https://github.com/LLMOps-Studio/llmops-gateway.git#main
+      context: https://github.com/LLMOps-Studio/llmops-gateway.git#${GATEWAY_REF:-main}
     image: llmops-gateway:local
     container_name: llmops-platform_gateway
     ports:
@@ -141,6 +145,7 @@ services:
     container_name: llmops-platform_studio_core
     environment: &studio-environment
       - APP_MODULE=llmops_studio.app:app
+      - FORWARDED_ALLOW_IPS=${STUDIO_UI_IP:-172.28.0.10}
       - OLLAMA_HOST=http://gateway:8080
       - GATEWAY_URL=http://gateway:8080
       - STUDIO_EXECUTOR=celery
@@ -205,6 +210,10 @@ services:
       - APP_MODULE=promptops_lab.api:app
       - OLLAMA_HOST=http://gateway:8080
       - MLFLOW_TRACKING_URI=http://mlflow:5000
+      # Saved prompt versions stay over restarts.
+      - PROMPTOPS_PROMPTS_DIR=/data/prompts
+    volumes:
+      - promptops_data:/data
     ports:
       - "8003:8000"
 
@@ -241,6 +250,9 @@ services:
       - MLFLOW_TRACKING_URI=http://mlflow:5000
       - CHROMA_HOST=chromadb
       - CHROMA_PORT=8000
+      - FEEDBACK_DB_PATH=/data/feedback.db
+    volumes:
+      - memory_data:/data
     ports:
       - "8006:8000"
 
@@ -250,17 +262,18 @@ services:
   # ==========================================
   studio-ui:
     build:
-      context: https://github.com/LLMOps-Studio/llmops-studio-ui.git#main
+      context: https://github.com/LLMOps-Studio/llmops-studio-ui.git#${STUDIO_UI_REF:-main}
       dockerfile: Dockerfile
     container_name: llmops-platform_ui
     ports:
       - "5173:80"
-    environment:
-      - VITE_API_BASE_URL=http://localhost:8000/api/v1
     depends_on:
       - studio-core
     networks:
-      - llmops_net
+      llmops_net:
+        # Fixed address: studio-core trusts X-Forwarded-For only from here,
+        # so the login throttle sees the browser address, not nginx.
+        ipv4_address: ${STUDIO_UI_IP:-172.28.0.10}
 
   # ==========================================
   # 4. MONITORING STACK
@@ -326,8 +339,16 @@ networks:
   llmops_net:
     driver: bridge
     name: llmops_net
+    ipam:
+      config:
+        - subnet: ${LLMOPS_SUBNET:-172.28.0.0/24}
+          # Dynamic addresses come from the upper half only, so the fixed
+          # UI address in the lower half is always free.
+          ip_range: ${LLMOPS_DYNAMIC_RANGE:-172.28.0.128/25}
 
 volumes:
+  promptops_data:
+  memory_data:
   ollama_data:
   chroma_data:
   mlflow_data:

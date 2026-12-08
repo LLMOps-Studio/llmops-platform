@@ -4,6 +4,12 @@
 
 ARG GIT_ORG=LLMOps-Studio
 ARG GIT_REF=main
+# studio-core can build from another branch, e.g. the branch of a pull
+# request, while the other repositories stay on GIT_REF.
+ARG STUDIO_REF=main
+# Other repositories from other branches: "repository=branch,..." (see
+# scripts/repo_ref.sh).
+ARG REPO_REFS=""
 ARG INCLUDE_LABS="rag,promptops,schema,review,memory"
 ARG INCLUDE_STUDIO="true"
 
@@ -14,13 +20,16 @@ RUN apt-get update && apt-get install -y --no-install-recommends git build-essen
 
 ARG GIT_ORG
 ARG GIT_REF
+ARG STUDIO_REF
+ARG REPO_REFS
 ARG INCLUDE_LABS
 ARG INCLUDE_STUDIO
 
 WORKDIR /build
+COPY scripts/repo_ref.sh /usr/local/bin/repo-ref
 
 # 1. Install llmops-common
-RUN git clone -b ${GIT_REF} https://github.com/${GIT_ORG}/llmops-common.git /tmp/llmops-common && \
+RUN git clone -b "$(repo-ref llmops-common)" https://github.com/${GIT_ORG}/llmops-common.git /tmp/llmops-common && \
     cd /tmp/llmops-common && \
     if [ -f "pyproject.toml" ]; then \
         pip install --no-cache-dir --default-timeout=1000 --user .; \
@@ -42,7 +51,7 @@ RUN set -eu; \
         memory) repo="memory-lab"; dir="memory-lab" ;; \
         *) continue ;; \
       esac; \
-      git clone -b ${GIT_REF} https://github.com/${GIT_ORG}/${repo}.git /tmp/${repo} && \
+      git clone -b "$(repo-ref ${repo})" https://github.com/${GIT_ORG}/${repo}.git /tmp/${repo} && \
       cd /tmp/${repo} && \
       if [ -f "pyproject.toml" ]; then \
           pip install --no-cache-dir --default-timeout=1000 --user .; \
@@ -53,28 +62,16 @@ RUN set -eu; \
       fi; \
     done
 
-# 3. Install Studio Core
-# Cloned locally (like every lab above) rather than installed straight from
-# a git+https pip spec, specifically so projects.yaml -- a repo-root config
-# file, not part of the installed Python package -- can be lifted out of
-# the checkout below. A bare `pip install git+...` only ever unpacks what
-# setuptools/hatchling puts in the wheel; a loose YAML file at the repo root
-# never makes it into site-packages, which is exactly why the Project
-# Context dropdown in the UI came back empty: ProjectRegistry looked for
-# projects.yaml at runtime and it simply didn't exist in the container.
-#
-# /tmp/llmops-studio/projects.yaml is guaranteed to exist by the time this
-# stage ends regardless of INCLUDE_STUDIO, so the final-stage COPY below
-# never has to guess whether the source path is there (a wildcard/optional
-# COPY would just silently break the INCLUDE_STUDIO=false build instead).
-RUN mkdir -p /tmp/llmops-studio/suites /tmp/llmops-studio/datasets && \
-    printf 'projects: []\n' > /tmp/llmops-studio/projects.yaml
+# The final stage copies suites/ and datasets/, also without studio-core.
+RUN mkdir -p /tmp/llmops-studio/suites /tmp/llmops-studio/datasets
 # studio-core with its own dependencies (SQLAlchemy, Alembic, Celery, ...).
-# llmops-common and the labs (the "labs" extra, for the old routes) are
-# installed above from their checkouts, so pip finds them satisfied.
+# It calls the labs over HTTP and does not import them.
+# The head commit of STUDIO_REF: a new commit on the branch makes a new
+# layer here, so the clone below does not come from the build cache.
+ADD https://api.github.com/repos/${GIT_ORG}/llmops-studio/commits/${STUDIO_REF} /tmp/studio-head.json
 RUN if [ "${INCLUDE_STUDIO}" = "true" ]; then \
       rm -rf /tmp/llmops-studio && \
-      git clone -b ${GIT_REF} https://github.com/${GIT_ORG}/llmops-studio.git /tmp/llmops-studio && \
+      git clone -b ${STUDIO_REF} https://github.com/${GIT_ORG}/llmops-studio.git /tmp/llmops-studio && \
       cd /tmp/llmops-studio && \
       pip install --no-cache-dir --default-timeout=1000 --user . && \
       mkdir -p suites datasets ; \
@@ -84,13 +81,11 @@ FROM python:3.11-slim
 WORKDIR /app
 COPY --from=builder /root/.local /root/.local
 COPY entrypoint.sh /entrypoint.sh
-COPY --from=builder /tmp/llmops-studio/projects.yaml /app/projects.yaml
 # Gate suites and their datasets: files, reviewed in the studio repository.
 COPY --from=builder /tmp/llmops-studio/suites /app/suites
 COPY --from=builder /tmp/llmops-studio/datasets /app/datasets
 ENV PATH=/root/.local/bin:$PATH
-ENV PROJECTS_CONFIG_PATH=/app/projects.yaml \
-    STUDIO_SUITES_DIR=/app/suites \
+ENV STUDIO_SUITES_DIR=/app/suites \
     STUDIO_DATASETS_DIR=/app/datasets
 # No telemetry leaves the host (local-only deployments).
 ENV ANONYMIZED_TELEMETRY=false \

@@ -14,4 +14,7 @@ if [ -z "${APP_MODULE:-}" ]; then
   exit 1
 fi
 
-exec uvicorn "${APP_MODULE}" --host 0.0.0.0 --port "${PORT:-8000}"
+# Behind a proxy, FORWARDED_ALLOW_IPS names the proxy addresses whose
+# X-Forwarded-For header is trusted. The default trusts only localhost.
+exec uvicorn "${APP_MODULE}" --host 0.0.0.0 --port "${PORT:-8000}" \
+  --proxy-headers --forwarded-allow-ips "${FORWARDED_ALLOW_IPS:-127.0.0.1}"
