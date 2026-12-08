@@ -149,12 +149,16 @@ services:
       - OLLAMA_HOST=http://gateway:8080
       - GATEWAY_URL=http://gateway:8080
       - STUDIO_EXECUTOR=celery
+      # Uploaded datasets and corpora; core, worker and beat share the volume.
+      - STUDIO_UPLOADS_DIR=/data/uploads
       - VALKEY_URL=redis://valkey:6379/1
       - MLFLOW_TRACKING_URI=http://mlflow:5000
       - CHROMA_HOST=chromadb
       - CHROMA_PORT=8000
       - REVIEW_LAB_URL=http://review-lab:8000
       - MEMORY_LAB_URL=http://memory-lab:8000
+    volumes: &studio-volumes
+      - studio_uploads:/data/uploads
     ports:
       - "8000:8000"
     depends_on:
@@ -172,6 +176,7 @@ services:
     <<: *python-service
     env_file: *studio-env
     environment: *studio-environment
+    volumes: *studio-volumes
     command: ["celery", "-A", "llmops_studio.worker.app", "worker",
               "-Q", "runs", "--concurrency", "2", "--loglevel", "INFO"]
     depends_on:
@@ -183,6 +188,7 @@ services:
     <<: *python-service
     env_file: *studio-env
     environment: *studio-environment
+    volumes: *studio-volumes
     container_name: llmops-platform_studio_beat
     command: ["celery", "-A", "llmops_studio.worker.app", "beat",
               "--schedule", "/tmp/celerybeat-schedule", "--loglevel", "INFO"]
@@ -354,3 +360,4 @@ volumes:
   mlflow_data:
   pg_data:
   grafana_data:
+  studio_uploads:
