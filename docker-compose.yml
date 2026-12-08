@@ -54,7 +54,7 @@ services:
   # Create the keys first: python3 scripts/gateway_keys.py (make up does it).
   gateway:
     build:
-      context: https://github.com/LLMOps-Studio/llmops-gateway.git#main
+      context: https://github.com/LLMOps-Studio/llmops-gateway.git#${GATEWAY_REF:-main}
     image: llmops-gateway:local
     container_name: llmops-platform_gateway
     ports:

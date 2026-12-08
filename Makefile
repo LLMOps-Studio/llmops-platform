@@ -2,10 +2,12 @@
 # LLMOps Platform Orchestration
 # =============================================================================
 
-.PHONY: up down clean logs smoke keys egress-test studio-db demo
+.PHONY: up down clean logs smoke keys egress-test studio-db demo up-groq demo-groq
 
 # The model of the demo agent versions (studio demo data)
 DEMO_MODEL ?= llama3.2:3b
+# The gateway alias of the Groq model for up-groq and demo-groq
+GROQ_MODEL ?= groq-qwen3.8-27b
 
 # Create the gateway API keys and the stack secrets (does nothing when they exist)
 keys:
@@ -29,6 +31,20 @@ demo:
 	./scripts/wait_for.sh http://localhost:8000/health 300
 	docker compose exec -T studio-core python -m llmops_studio.demo
 	@echo "Demo users: lena (lead) and vic (viewer). Password: STUDIO_DEMO_PASSWORD, default demo-password-1."
+
+# Start the stack for a Groq model: remote calls go to api.groq.com only
+# (EGRESS_MODE=allowlist) and the local Ollama does not run. Needs
+# GROQ_API_KEY in .env (free key: https://console.groq.com/keys).
+up-groq: keys
+	@grep -q '^GROQ_API_KEY=.' .env || { echo "Set GROQ_API_KEY in .env first." >&2; exit 1; }
+	EGRESS_MODE=allowlist docker compose up -d
+	docker compose stop ollama
+
+# The demo data with the Groq model (no model download)
+demo-groq:
+	./scripts/wait_for.sh http://localhost:8000/health 300
+	docker compose exec -T -e STUDIO_DEMO_MODEL=$(GROQ_MODEL) studio-core python -m llmops_studio.demo
+	@echo "Demo versions use $(GROQ_MODEL). E2E: E2E_MODEL=$(GROQ_MODEL)"
 
 # Stop and remove all containers
 down:

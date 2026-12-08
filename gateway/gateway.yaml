@@ -29,6 +29,12 @@ providers:
     base_url: https://api.groq.com/openai/v1
     api_key_env: GROQ_API_KEY
     local: false
+    # The free tier limits requests per minute: few requests at a time,
+    # and wait the Retry-After of a 429 before the next attempt.
+    max_concurrency: 2
+    queue_timeout_s: 120
+    max_retries: 5
+    max_retry_wait_s: 30
   anthropic:
     kind: anthropic
     base_url: https://api.anthropic.com
@@ -40,7 +46,8 @@ default_provider: ollama
 
 models:
   mock: {provider: mock}
-  groq-llama-3.3-70b: {provider: groq, model: llama-3.3-70b-versatile}
+  groq-qwen3.8-27b: {provider: groq, model: qwen/qwen3.8-27b}
+  groq-gpt-oss-20b: {provider: groq, model: openai/gpt-oss-20b}
   claude-haiku: {provider: anthropic, model: claude-haiku-5-5}
 
 limits:
