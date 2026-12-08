@@ -199,11 +199,11 @@ docker compose build --build-arg GIT_REF=main --build-arg INCLUDE_LABS="rag,sche
 ```bash
 export STUDIO_REF=<studio branch> STUDIO_UI_REF=<ui branch>
 export REPO_REFS="schema-lab=<branch>,llmops-common=<branch>"
-docker compose build --no-cache studio-core studio-ui
+make build
 make up
 ```
 
-Docker keeps the layer of a branch in its cache. After new commits on the same branch, build with `--no-cache`.
+`make build` reads the head commit of each branch first. A new commit on a branch builds again; a branch without new commits comes from the build cache.
 
 Verify core services are healthy:
 
