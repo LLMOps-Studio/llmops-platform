@@ -13,6 +13,8 @@ x-python-service: &python-service
       STUDIO_REF: ${STUDIO_REF:-main}
       # Branches of the other repositories: "repository=branch,...".
       REPO_REFS: ${REPO_REFS:-}
+      # Commits of those branches (make build), so new commits rebuild.
+      REPO_HEADS: ${REPO_HEADS:-}
       INCLUDE_LABS: "rag,promptops,schema,review,memory"
       INCLUDE_STUDIO: "true"
   image: llmops-platform-python:latest

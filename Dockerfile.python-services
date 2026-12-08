@@ -10,6 +10,9 @@ ARG STUDIO_REF=main
 # Other repositories from other branches: "repository=branch,..." (see
 # scripts/repo_ref.sh).
 ARG REPO_REFS=""
+# "repository@commit,..." from scripts/repo_heads.sh (make build). A new
+# commit changes it and so rebuilds llmops-common and the labs.
+ARG REPO_HEADS=""
 ARG INCLUDE_LABS="rag,promptops,schema,review,memory"
 ARG INCLUDE_STUDIO="true"
 
@@ -22,6 +25,7 @@ ARG GIT_ORG
 ARG GIT_REF
 ARG STUDIO_REF
 ARG REPO_REFS
+ARG REPO_HEADS
 ARG INCLUDE_LABS
 ARG INCLUDE_STUDIO
 
@@ -29,7 +33,8 @@ WORKDIR /build
 COPY scripts/repo_ref.sh /usr/local/bin/repo-ref
 
 # 1. Install llmops-common
-RUN git clone -b "$(repo-ref llmops-common)" https://github.com/${GIT_ORG}/llmops-common.git /tmp/llmops-common && \
+RUN echo "${REPO_HEADS}" > /tmp/repo-heads && \
+    git clone -b "$(repo-ref llmops-common)" https://github.com/${GIT_ORG}/llmops-common.git /tmp/llmops-common && \
     cd /tmp/llmops-common && \
     if [ -f "pyproject.toml" ]; then \
         pip install --no-cache-dir --default-timeout=1000 --user .; \

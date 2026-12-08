@@ -2,7 +2,7 @@
 # LLMOps Platform Orchestration
 # =============================================================================
 
-.PHONY: up down clean logs smoke keys egress-test studio-db demo up-groq demo-groq
+.PHONY: up down clean logs smoke keys egress-test studio-db demo up-groq demo-groq build
 
 # The model of the demo agent versions (studio demo data)
 DEMO_MODEL ?= llama3.2:3b
@@ -19,6 +19,12 @@ keys:
 studio-db: keys
 	docker compose up -d postgres
 	docker compose exec -T postgres sh /docker-entrypoint-initdb.d/10-studio.sh
+
+# Build the images from GitHub. STUDIO_REF, STUDIO_UI_REF, GATEWAY_REF and
+# REPO_REFS select branches; a new commit on any of them is built, not
+# taken from the build cache.
+build:
+	REPO_HEADS=$$(sh scripts/repo_heads.sh) docker compose build
 
 # Start the full stack (gateway, infrastructure, labs, Studio, UI, monitoring)
 up: keys
