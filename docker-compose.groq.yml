@@ -1,0 +1,33 @@
+# Groq mode: the stack evaluates a Groq model and does not need the local
+# Ollama. Used by `make up-groq`:
+#
+#   docker compose -f docker-compose.yml -f docker-compose.groq.yml up -d
+#
+# - The gateway allows egress to the allowlist (api.groq.com) only.
+# - OLLAMA_DEFAULT_MODEL is the model when a call names none, for example
+#   the LLM judge of the RAG and Prompt labs. It must be a Groq alias of
+#   gateway/gateway.yaml, because the local Ollama does not run.
+
+x-groq-default-model: &groq-default-model
+  OLLAMA_DEFAULT_MODEL: ${GROQ_MODEL:-groq-qwen3.8-27b}
+
+services:
+  gateway:
+    environment:
+      EGRESS_MODE: allowlist
+  studio-core:
+    environment: *groq-default-model
+  studio-worker:
+    environment: *groq-default-model
+  studio-beat:
+    environment: *groq-default-model
+  rag-lab:
+    environment: *groq-default-model
+  promptops-lab:
+    environment: *groq-default-model
+  schema-lab:
+    environment: *groq-default-model
+  review-lab:
+    environment: *groq-default-model
+  memory-lab:
+    environment: *groq-default-model

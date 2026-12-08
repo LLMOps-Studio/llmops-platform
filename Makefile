@@ -32,12 +32,13 @@ demo:
 	docker compose exec -T studio-core python -m llmops_studio.demo
 	@echo "Demo users: lena (lead) and vic (viewer). Password: STUDIO_DEMO_PASSWORD, default demo-password-1."
 
-# Start the stack for a Groq model: remote calls go to api.groq.com only
-# (EGRESS_MODE=allowlist) and the local Ollama does not run. Needs
-# GROQ_API_KEY in .env (free key: https://console.groq.com/keys).
+# Start the stack for a Groq model: remote calls go to api.groq.com only,
+# the default and judge model is GROQ_MODEL and the local Ollama does not
+# run (docker-compose.groq.yml). Needs GROQ_API_KEY in .env (free key:
+# https://console.groq.com/keys).
 up-groq: keys
 	@grep -q '^GROQ_API_KEY=.' .env || { echo "Set GROQ_API_KEY in .env first." >&2; exit 1; }
-	EGRESS_MODE=allowlist docker compose up -d
+	GROQ_MODEL=$(GROQ_MODEL) docker compose -f docker-compose.yml -f docker-compose.groq.yml up -d
 	docker compose stop ollama
 
 # The demo data with the Groq model (no model download)

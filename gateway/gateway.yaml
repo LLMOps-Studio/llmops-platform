@@ -29,8 +29,9 @@ providers:
     base_url: https://api.groq.com/openai/v1
     api_key_env: GROQ_API_KEY
     local: false
-    # The free tier limits requests per minute: few requests at a time,
-    # and wait the Retry-After of a 429 before the next attempt.
+    # The free tier takes 30 requests per minute: the gateway spaces the
+    # requests, and waits the Retry-After of a 429 before the next attempt.
+    rpm: 30
     max_concurrency: 2
     queue_timeout_s: 120
     max_retries: 5
