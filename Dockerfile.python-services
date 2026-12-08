@@ -66,6 +66,9 @@ RUN set -eu; \
 RUN mkdir -p /tmp/llmops-studio/suites /tmp/llmops-studio/datasets
 # studio-core with its own dependencies (SQLAlchemy, Alembic, Celery, ...).
 # It calls the labs over HTTP and does not import them.
+# The head commit of STUDIO_REF: a new commit on the branch makes a new
+# layer here, so the clone below does not come from the build cache.
+ADD https://api.github.com/repos/${GIT_ORG}/llmops-studio/commits/${STUDIO_REF} /tmp/studio-head.json
 RUN if [ "${INCLUDE_STUDIO}" = "true" ]; then \
       rm -rf /tmp/llmops-studio && \
       git clone -b ${STUDIO_REF} https://github.com/${GIT_ORG}/llmops-studio.git /tmp/llmops-studio && \
