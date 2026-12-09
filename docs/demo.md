@@ -64,6 +64,7 @@ A gate run takes approximately 3 minutes because of the request limit.
 | 6. Gate: v1 FAIL, v2 PASS | `support/refund-bot` → v1 → suite `chat` → **Run gate**. Then the same for v2. | v1 answers "no" every time: 29/40, lower bound about 0.57 < 0.70 → **FAIL**. v2 states the policy in steps: 36/40, lower bound about 0.77 → **PASS**. Each run takes approximately 1 minute. |
 | 7. Promotion | Sign in as `lena`. v1: **Make candidate** → **Promote to production**: refused. v2: same steps: accepted. | Only a version with a PASS gate goes to production. The refusal names the gate. |
 | 8. Studio | On the gate run page, click **Open in Studio**. Then open a lab and click **Open as Studio node**. | The gate is an ordinary workflow. Lab nodes go into the same canvas. |
+| 8b. Saved workflows | In Studio, click **Save**, write a note and run. Change a setting (Ctrl+Z undoes it), save again as v2 and run. Open **Runs**, choose the two runs and click **Compare**. | A saved workflow has versions. The compare page shows the changed setting and the results of the two runs side by side. |
 | 9. Observability, egress | Open **Observability**. Then send a call to a remote model (command below the table). | Latency p50/p95/p99 with n per key and model, from the gateway. The remote call gets HTTP 403: in local-only mode no data leaves the machine. |
 | 10. Viewer access | Sign in as `vic`. | The viewer sees the fleet and the reports. There are no Run gate, Promote or Register buttons. |
 
