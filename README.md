@@ -113,7 +113,7 @@ This table is the **single reference for the whole ecosystem** — every lab's o
 | RAG Benchmark Lab | `8002` | `8000` | Chunking/model grid search |
 | PromptOps Lab | `8003` | `8000` | Prompt A/B regression |
 | Schema Lab | `8004` | `8000` | Structured extraction |
-| Review Lab | `8005` | `8000` | Multi-agent code review |
+| Review Lab | `8005` | `8000` | Code review: analyzers and one model call |
 | Memory Lab | `8006` | `8000` | Conversational memory |
 | Postgres | `127.0.0.1:5432` | `5432` | MLflow backend and the `studio` database (only this host can connect) |
 | Prometheus *(optional)* | `9090` | `9090` | Metrics collection |

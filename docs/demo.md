@@ -83,11 +83,11 @@ curl -s -o /dev/null -w '%{http_code}\n' localhost:8080/v1/chat/completions \
 
 | Lab | Job | Expected result |
 |---|---|---|
-| RAG | Choose `llama3.2:3b`. Keep the sample policy text. Click **Run grid**. | Two configurations, a best configuration, p50/p95 and the trade-off chart. |
+| RAG | Choose `llama3.2:3b`. Keep the sample policy text, or pick a **Saved corpus** version (upload one on **Datasets** → **Corpora**). Click **Run grid**. | Two configurations, a best configuration, p50/p95 and the trade-off chart. A second run on the same text and chunk settings does not embed the chunks again. |
 | Prompt | Click **Run 5×**. | "5 / 5 identical" (or fewer: determinism). |
 | Schema | Click **Extract**. Then click **Empty-input probe**. | `Dana Kim`, `high`, `ORD-88213`. The probe shows the refusal rate with its interval: a 3B model invents data. |
-| Memory | Send "My name is Elif and I live in Izmir." Then ask "Where do I live?". | The fact shows under **Long-term memory writes**. The answer names Izmir. |
-| Review | Click **Run multi-agent review** on the sample code. | A finding on line 4: SQL injection (bandit B608). The summary starts with it. |
+| Memory | Send "My name is Elif and I live in Izmir." Then ask "Where do I live?". Click **Wrong** on a bad answer, then **Add to golden set**. | The fact shows under **Long-term memory writes**. The answer names Izmir. The bad turn is a row of a dataset version on **Datasets**. |
+| Review | Click **Run review** on the sample code. | A finding on line 4: SQL injection (bandit B608, source `bandit`). Rows with source `model` are issues that the one model call added. The summary starts with the most severe issue. |
 
 ## 4. If something goes wrong
 
