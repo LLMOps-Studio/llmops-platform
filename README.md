@@ -246,6 +246,7 @@ Then open `http://localhost:5173` for the Studio canvas, or hit any lab's port d
 |---|---|
 | Move to Kubernetes | Replace `docker-compose.yml` with `k3s` manifests — service topology stays the same |
 | Add a monitoring tool | Add a service on `llmops_net`; network topology is unaffected |
+| Test your own fine-tuned model | `ollama create` in the stack's Ollama: see [docs/own-model.md](docs/own-model.md) |
 | Multi-GPU / remote inference | Change the `OLLAMA_HOST` env var — every lab picks up the new address automatically |
 
 ---

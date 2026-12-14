@@ -56,7 +56,7 @@ A gate run takes approximately 3 minutes because of the request limit.
 | Step | Do this | Show this |
 |---|---|---|
 | 1. Cold start | Run `make up`. Open the UI. | All services start with one command. The header shows the gateway and `egress local-only`. |
-| 2. Sign in, How to use | Sign in as `admin`. Open **How to use**. | The release flow in five steps. Hover a term (Wilson, p95): it shows its meaning. The **Getting started** list on the Fleet page ticks steps from real data. |
+| 2. Sign in, How to use | Sign in as `admin`. The first sign-in in a browser opens **How to use**. | The release flow in five steps. Hover a term (Wilson, p95): it shows its meaning. The **Getting started** list on the Fleet page ticks steps from real data. |
 | 3. Team, users, agent, version | **Teams**: see `support` with `lena` (lead) and `vic` (viewer). **Agents**: register `support/demo-bot` (chat). On its page, create a version. | A version is a model plus a prompt. The same spec gives the same version (content hash). |
 | 4. Labs | Open each lab. Do one job in each (see section 3). | Each lab is a separate service, a Studio node, and has its own API docs. |
 | 5. Datasets, Prompts | **Datasets** → **Built-in**: `suites/chat.jsonl`, 40 items, sha256, used by `chat@1`. **Prompts**: `refund-answer` with versions 1 and 2, and the agent versions that use each. | The dataset hash goes into each gate report. A changed file makes old results stale. |
@@ -66,7 +66,9 @@ A gate run takes approximately 3 minutes because of the request limit.
 | 7b. Compare | On the agent page, choose v1 and v2 under **Compare versions**. | The spec fields that differ and the results of the two gates side by side. |
 | 8. Studio | On the gate run page, click **Open in Studio**. Then open a lab and click **Open as Studio node**. | The gate is an ordinary workflow. Lab nodes go into the same canvas. |
 | 8b. Saved workflows | In Studio, click **Save**, write a note and run. Change a setting (Ctrl+Z undoes it), save again as v2 and run. Open **Runs**, choose the two runs and click **Compare**. | A saved workflow has versions. The compare page shows the changed setting and the results of the two runs side by side. |
+| 8b2. RAG as steps | In Studio, add `dataset_loader` (questions), `retrieve` (a corpus version, chunk size, top-k), `model_ref`, `prompt_template` with `{context}` and `{question}`, `generate` and `faithfulness`. Pick the judge model in `faithfulness`. Save and run. | Each step is a node. The faithfulness rate has its interval. The judge tokens show apart from the model under test. |
 | 8c. Speed and tokens | Open the gate run of v2 from step 6. | **Speed and tokens**: latency p50/p95, time to first token, tokens per second, and the tokens of each model. With a price on the **Providers** page (admin), the cost too. |
+| 8d. Code reviewer gate | **Agents**: register `support/reviewer` (code). Create a version with a model and team rules as the prompt. **Run gate**. | Suite `code`: the review lab reviews 50 snippets. **Security recall** and **Finding precision** with their intervals. |
 | 9. Observability, egress | Open **Observability**. Then send a call to a remote model (command below the table). | Latency p50/p95/p99 with n per key and model, from the gateway. The remote call gets HTTP 403: in local-only mode no data leaves the machine. |
 | 9b. Providers | Sign in as `admin`. Open **Providers**. | The API key status of each provider (the key itself is never shown), the egress allowlist and the token prices. A change goes to the audit log. |
 | 10. Viewer access | Sign in as `vic`. | The viewer sees the fleet and the reports. There are no Run gate, Promote or Register buttons. |
@@ -111,6 +113,8 @@ The UI repository has a Playwright test of this script:
 cd ../llmops-studio-ui
 E2E_BASE_URL=http://localhost:5173 E2E_PASSWORD=<admin password> npx playwright test e2e/demo.spec.ts
 ```
+
+`e2e/acceptance.spec.ts` checks the other Stage 1 scenarios: the labs of the deployment and the Providers page, RAG as steps, the code reviewer gate, and speed and tokens. Run it after `demo.spec.ts`.
 
 Add `E2E_REAL=1` to also check the verdicts (v1 FAIL, v2 PASS). With a
 Groq model, also add `E2E_MODEL=groq-qwen3.8-27b`.
