@@ -10,6 +10,16 @@
 set -u
 FAILURES=0
 BASE="http://localhost"
+cd "$(dirname "$0")/.." || exit 1
+# The services that run now: a service of a profile that is not started
+# is skipped, not failed (make up-lite runs no RAG lab).
+RUNNING=$(COMPOSE_PROFILES=ollama,lab-prompt,lab-schema,lab-review,lab-memory,lab-rag,mlflow,monitoring \
+  docker compose ps --services --status running 2>/dev/null)
+running() { printf '%s\n' "$RUNNING" | grep -qx "$1"; }
+check_if() {
+  local service="$1"; shift
+  if running "$service"; then check "$@"; else echo "➖ $1 -- not started (skipped)"; fi
+}
 
 check() {
   local name="$1"
@@ -36,14 +46,14 @@ check() {
 }
 
 echo "== Core infrastructure =="
-check "Ollama"        "$BASE:11435/api/tags"
-check "ChromaDB"       "$BASE:8088/api/v1/heartbeat"
-check "MLflow"        "$BASE:5000/health"
+check_if ollama   "Ollama"   "$BASE:11435/api/tags"
+check_if chromadb "ChromaDB" "$BASE:8088/api/v1/heartbeat"
+check_if mlflow   "MLflow"   "$BASE:5000/health"
 
 echo
 echo "== LLM gateway =="
 check "Gateway"        "$BASE:8080/health" "healthy"
-ADMIN_KEY=$(sed -n 's/^LLM_API_KEY=//p' "$(dirname "$0")/../gateway/keys/admin.env" 2>/dev/null)
+ADMIN_KEY=$(sed -n 's/^LLM_API_KEY=//p' gateway/keys/admin.env 2>/dev/null)
 expect_status() {
   local name="$1" want="$2"; shift 2
   got=$(curl -s -o /dev/null -w '%{http_code}' --max-time 10 "$@")
@@ -66,16 +76,16 @@ fi
 echo
 echo "== Python services (health endpoints) =="
 check "Studio Core"    "$BASE:8000/health" "healthy"
-check "RAG Lab"        "$BASE:8002/health" "healthy"
-check "PromptOps Lab"  "$BASE:8003/health" "healthy"
-check "Schema Lab"     "$BASE:8004/health" "healthy"
-check "Review Lab"     "$BASE:8005/health" "healthy"
-check "Memory Lab"     "$BASE:8006/health" "healthy"
+check_if rag-lab       "RAG Lab"       "$BASE:8002/health" "healthy"
+check_if promptops-lab "PromptOps Lab" "$BASE:8003/health" "healthy"
+check_if schema-lab    "Schema Lab"    "$BASE:8004/health" "healthy"
+check_if review-lab    "Review Lab"    "$BASE:8005/health" "healthy"
+check_if memory-lab    "Memory Lab"    "$BASE:8006/health" "healthy"
 
 
 echo
 echo "== Studio release gate (studio-core, Postgres, Valkey, Celery worker, gateway) =="
-SECRETS="$(dirname "$0")/../secrets/studio.env"
+SECRETS="secrets/studio.env"
 ADMIN_PASSWORD=$(sed -n 's/^STUDIO_ADMIN_PASSWORD=//p' "$SECRETS" 2>/dev/null)
 JAR=$(mktemp)
 if curl -fsS --max-time 10 -c "$JAR" -H 'content-type: application/json' \

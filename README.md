@@ -84,14 +84,29 @@ flowchart TB
     style Labs fill:#1e293b,stroke:#8B5CF6,color:#fff
 ```
 
-All services start with one command. MLflow needs Postgres, so Postgres is not optional:
+The stack starts with one command. Compose profiles select the services:
+
+| Profile | Services | Memory (approx.) |
+|---|---|---|
+| (core, always) | gateway, valkey, postgres, studio-core, studio-worker, studio-beat, studio-ui | 2.5 GB |
+| `ollama` | the local model server (the model needs more memory) | 1 GB |
+| `lab-prompt`, `lab-schema`, `lab-review` | one lab each | 0.5 to 0.7 GB |
+| `lab-memory`, `lab-rag` | one lab each, with ChromaDB | 1 to 1.2 GB |
+| `mlflow` | experiment tracking. Without it, the labs write MLflow runs to a folder in their container. | 0.6 GB |
+| `monitoring` | Prometheus and Grafana | 0.5 GB |
 
 ```bash
-make up           # creates gateway keys, then docker compose up -d
-make smoke        # end-to-end check of every service
-make egress-test  # run the stack without internet access
+make configure                     # shows RAM and GPU, writes COMPOSE_PROFILES to .env
+make up                            # the profiles of .env; without them, all profiles
+make up-lite                       # core, ollama and the prompt lab
+make up-full                       # all profiles
+make up STACK="core ollama lab-rag"
+make smoke                         # end-to-end check; skips the services that do not run
+make egress-test                   # run the stack without internet access
 make down
 ```
+
+`make up` also stops the services of the profiles that you did not select. The UI hides a lab that does not run, and a run that needs it gets a clear error. `make configure` changes only the `COMPOSE_PROFILES` line of `.env`.
 
 ---
 
@@ -150,6 +165,7 @@ curl -s localhost:8080/v1/chat/completions -H "Authorization: Bearer $KEY" \
 | `secrets/studio.env` | The database URL of studio-core and its workers. The first studio admin: user `admin`, password in `STUDIO_ADMIN_PASSWORD`. |
 | `secrets/postgres-studio.env` | The password of the `studio` database role. |
 | `secrets/review-lab.env` | The GitHub webhook secret of review-lab. |
+| `gateway/keys/studio-admin.env` | The gateway admin key of studio-core, for the Providers page (key status, egress allowlist). `make keys` adds it to an existing key set and does not change the other keys. |
 
 The script does not replace files that exist. Postgres creates the `studio` database when its volume is new. If your Postgres volume existed before this change, run `make studio-db` one time.
 

@@ -66,7 +66,9 @@ A gate run takes approximately 3 minutes because of the request limit.
 | 7b. Compare | On the agent page, choose v1 and v2 under **Compare versions**. | The spec fields that differ and the results of the two gates side by side. |
 | 8. Studio | On the gate run page, click **Open in Studio**. Then open a lab and click **Open as Studio node**. | The gate is an ordinary workflow. Lab nodes go into the same canvas. |
 | 8b. Saved workflows | In Studio, click **Save**, write a note and run. Change a setting (Ctrl+Z undoes it), save again as v2 and run. Open **Runs**, choose the two runs and click **Compare**. | A saved workflow has versions. The compare page shows the changed setting and the results of the two runs side by side. |
+| 8c. Speed and tokens | Open the gate run of v2 from step 6. | **Speed and tokens**: latency p50/p95, time to first token, tokens per second, and the tokens of each model. With a price on the **Providers** page (admin), the cost too. |
 | 9. Observability, egress | Open **Observability**. Then send a call to a remote model (command below the table). | Latency p50/p95/p99 with n per key and model, from the gateway. The remote call gets HTTP 403: in local-only mode no data leaves the machine. |
+| 9b. Providers | Sign in as `admin`. Open **Providers**. | The API key status of each provider (the key itself is never shown), the egress allowlist and the token prices. A change goes to the audit log. |
 | 10. Viewer access | Sign in as `vic`. | The viewer sees the fleet and the reports. There are no Run gate, Promote or Register buttons. |
 
 The remote call of step 9:
