@@ -15,7 +15,7 @@ ALL="ollama,lab-prompt,lab-schema,lab-review,lab-memory,lab-rag,mlflow,monitorin
 
 case ",$PROFILES," in
   *,mlflow,*) ;;
-  *) export MLFLOW_TRACKING_URI="${MLFLOW_TRACKING_URI:-file:///tmp/mlruns}" ;;
+  *) export STACK_MLFLOW_URI="file:///tmp/mlruns" ;;
 esac
 
 echo "Profiles: $PROFILES"

@@ -7,7 +7,8 @@
 #   lab-prompt, lab-schema, lab-review, lab-memory, lab-rag   one lab each
 #               (lab-rag and lab-memory also start chromadb)
 #   mlflow      experiment tracking; without it the labs write MLflow runs
-#               to a folder in their container (MLFLOW_TRACKING_URI)
+#               to a folder in their container (STACK_MLFLOW_URI). The
+#               MLFLOW_TRACKING_URI of .env is for labs on the host only.
 #   monitoring  prometheus and grafana
 # `make up` starts all profiles; `make up-lite` core + ollama + lab-prompt.
 
@@ -172,7 +173,7 @@ services:
       # Uploaded datasets and corpora; core, worker and beat share the volume.
       - STUDIO_UPLOADS_DIR=/data/uploads
       - VALKEY_URL=redis://valkey:6379/1
-      - MLFLOW_TRACKING_URI=${MLFLOW_TRACKING_URI:-http://mlflow:5000}
+      - MLFLOW_TRACKING_URI=${STACK_MLFLOW_URI:-http://mlflow:5000}
       - CHROMA_HOST=chromadb
       - CHROMA_PORT=8000
       - REVIEW_LAB_URL=http://review-lab:8000
@@ -232,7 +233,7 @@ services:
     environment:
       - APP_MODULE=rag_benchmark_lab.api:app
       - OLLAMA_HOST=http://gateway:8080
-      - MLFLOW_TRACKING_URI=${MLFLOW_TRACKING_URI:-http://mlflow:5000}
+      - MLFLOW_TRACKING_URI=${STACK_MLFLOW_URI:-http://mlflow:5000}
       - CHROMA_HOST=chromadb
       - CHROMA_PORT=8000
     ports:
@@ -246,7 +247,7 @@ services:
     environment:
       - APP_MODULE=promptops_lab.api:app
       - OLLAMA_HOST=http://gateway:8080
-      - MLFLOW_TRACKING_URI=${MLFLOW_TRACKING_URI:-http://mlflow:5000}
+      - MLFLOW_TRACKING_URI=${STACK_MLFLOW_URI:-http://mlflow:5000}
       # Saved prompt versions stay over restarts.
       - PROMPTOPS_PROMPTS_DIR=/data/prompts
     volumes:
@@ -262,7 +263,7 @@ services:
     environment:
       - APP_MODULE=schema_lab.api:app
       - OLLAMA_HOST=http://gateway:8080
-      - MLFLOW_TRACKING_URI=${MLFLOW_TRACKING_URI:-http://mlflow:5000}
+      - MLFLOW_TRACKING_URI=${STACK_MLFLOW_URI:-http://mlflow:5000}
     ports:
       - "8004:8000"
 
@@ -287,7 +288,7 @@ services:
     environment:
       - APP_MODULE=memory_lab.api:app
       - OLLAMA_HOST=http://gateway:8080
-      - MLFLOW_TRACKING_URI=${MLFLOW_TRACKING_URI:-http://mlflow:5000}
+      - MLFLOW_TRACKING_URI=${STACK_MLFLOW_URI:-http://mlflow:5000}
       - CHROMA_HOST=chromadb
       - CHROMA_PORT=8000
       - FEEDBACK_DB_PATH=/data/feedback.db
