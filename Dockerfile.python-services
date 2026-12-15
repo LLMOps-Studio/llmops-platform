@@ -26,7 +26,7 @@ ARG INCLUDE_LABS
 ARG INCLUDE_STUDIO
 
 WORKDIR /build
-COPY scripts/repo_ref.sh /usr/local/bin/repo-ref
+COPY --chmod=0755 scripts/repo_ref.sh /usr/local/bin/repo-ref
 
 # 1. Install llmops-common
 RUN git clone -b "$(repo-ref llmops-common)" https://github.com/${GIT_ORG}/llmops-common.git /tmp/llmops-common && \
