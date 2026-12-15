@@ -168,6 +168,8 @@ services:
       - APP_MODULE=llmops_studio.app:app
       - FORWARDED_ALLOW_IPS=${STUDIO_UI_IP:-172.28.0.10}
       - OLLAMA_HOST=http://gateway:8080
+      # The model of a call that names none: the model that `make demo` pulls.
+      - OLLAMA_DEFAULT_MODEL=${DEMO_MODEL:-llama3.2:3b}
       - GATEWAY_URL=http://gateway:8080
       - STUDIO_EXECUTOR=celery
       # Uploaded datasets and corpora; core, worker and beat share the volume.
@@ -233,6 +235,8 @@ services:
     environment:
       - APP_MODULE=rag_benchmark_lab.api:app
       - OLLAMA_HOST=http://gateway:8080
+      # The model of a call that names none: the model that `make demo` pulls.
+      - OLLAMA_DEFAULT_MODEL=${DEMO_MODEL:-llama3.2:3b}
       - MLFLOW_TRACKING_URI=${STACK_MLFLOW_URI:-http://mlflow:5000}
       - CHROMA_HOST=chromadb
       - CHROMA_PORT=8000
@@ -247,6 +251,8 @@ services:
     environment:
       - APP_MODULE=promptops_lab.api:app
       - OLLAMA_HOST=http://gateway:8080
+      # The model of a call that names none: the model that `make demo` pulls.
+      - OLLAMA_DEFAULT_MODEL=${DEMO_MODEL:-llama3.2:3b}
       - MLFLOW_TRACKING_URI=${STACK_MLFLOW_URI:-http://mlflow:5000}
       # Saved prompt versions stay over restarts.
       - PROMPTOPS_PROMPTS_DIR=/data/prompts
@@ -263,6 +269,8 @@ services:
     environment:
       - APP_MODULE=schema_lab.api:app
       - OLLAMA_HOST=http://gateway:8080
+      # The model of a call that names none: the model that `make demo` pulls.
+      - OLLAMA_DEFAULT_MODEL=${DEMO_MODEL:-llama3.2:3b}
       - MLFLOW_TRACKING_URI=${STACK_MLFLOW_URI:-http://mlflow:5000}
     ports:
       - "8004:8000"
@@ -277,6 +285,8 @@ services:
     environment:
       - APP_MODULE=review_lab.api:app
       - OLLAMA_HOST=http://gateway:8080
+      # The model of a call that names none: the model that `make demo` pulls.
+      - OLLAMA_DEFAULT_MODEL=${DEMO_MODEL:-llama3.2:3b}
     ports:
       - "8005:8000"
 
@@ -288,6 +298,8 @@ services:
     environment:
       - APP_MODULE=memory_lab.api:app
       - OLLAMA_HOST=http://gateway:8080
+      # The model of a call that names none: the model that `make demo` pulls.
+      - OLLAMA_DEFAULT_MODEL=${DEMO_MODEL:-llama3.2:3b}
       - MLFLOW_TRACKING_URI=${STACK_MLFLOW_URI:-http://mlflow:5000}
       - CHROMA_HOST=chromadb
       - CHROMA_PORT=8000

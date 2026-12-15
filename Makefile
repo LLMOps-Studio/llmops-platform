@@ -6,6 +6,8 @@
 
 # The model of the demo agent versions (studio demo data)
 DEMO_MODEL ?= llama3.2:3b
+# The default model of the labs and studio-core (docker-compose.yml).
+export DEMO_MODEL
 # The gateway alias of the Groq model for up-groq and demo-groq
 GROQ_MODEL ?= groq-qwen3.8-27b
 
