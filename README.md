@@ -198,6 +198,10 @@ STUDIO_PASSWORD=<admin password> python3 scripts/benchmark.py gate --model llama
 
 Results are given with n, as p50 and p95. They depend on the machine: the numbers below are for one machine and are not a promise.
 
+| Measurement | n | p50 | p95 | Machine |
+|---|---|---|---|---|
+| Latency that the gateway adds (mock model) | 200 | 3.0 ms | 3.9 ms | WSL2, Docker Desktop: 8 CPUs, 7.7 GB RAM; 2026-12-15 |
+
 ## Build Architecture: One Shared Python Image
 
 ```mermaid
