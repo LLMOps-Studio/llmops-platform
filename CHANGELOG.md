@@ -11,3 +11,7 @@
 
 ### Changed
 - `make build` reads the head commit of each branch, so a new commit does not come from the cache.
+
+### Fixed
+- The labs and studio-core use the demo model (`DEMO_MODEL`, the model that `make demo` pulls) when a call names no model. Before, they used `phi3:latest`, which the stack does not pull.
+- The `MLFLOW_TRACKING_URI` of `.env` (for labs on the host) no longer goes into the containers.
