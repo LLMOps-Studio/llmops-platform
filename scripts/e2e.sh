@@ -143,7 +143,7 @@ up() {
 
   step "start every service"
   docker compose up -d
-  sh scripts/wait_for.sh http://localhost:8000/health 300
+  sh scripts/wait_for.sh http://localhost:8000/health 600
   sh scripts/wait_for.sh http://localhost:5173/ 120
 
   step "demo data"
