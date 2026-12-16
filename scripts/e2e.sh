@@ -24,7 +24,9 @@
 #   E2E_MODEL        model of the demo versions and the specs
 #                    (default llama3.2:3b; "mock": the gateway's mock model;
 #                    groq-<name>: a Groq model, no local Ollama; needs
-#                    GROQ_API_KEY in .env)
+#                    GROQ_API_KEY in .env. The free Groq plan gives 100
+#                    requests a day for each model: enough for one spec
+#                    such as stage2, not for the full run)
 #   E2E_UI_DIR       llmops-studio-ui folder with the specs
 #                    (default ../llmops-studio-ui)
 #   E2E_SCREENSHOTS  1: also write the README screenshots to docs/images
