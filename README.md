@@ -9,6 +9,7 @@
 
 ## Recent Updates
 
+- **2026-12: teams (Stage 3).** Each team project has its members and project roles (viewer, reviewer, engineer, lead). The admin sets the projects that can use each provider. The lab pages call the labs through studio-core, which checks the role and the provider. `make demo` also loads a second team (Knowledge), four more projects and the personas of the team scenarios.
 - **2026-12: demo.** `make demo` pulls llama3.2:3b and loads sample data: a team, a lead, a viewer and an agent with a weak (v1) and a good (v2) version. [docs/demo.md](docs/demo.md) is a 15-minute script of the full product. `REPO_REFS` builds any repository from a branch. promptops-lab and memory-lab keep their data in volumes.
 - **All LLM calls go through [llmops-gateway](https://github.com/LLMOps-Studio/llmops-gateway).** Every lab and studio-core has its own API key (`make keys`), so p50/p95 latency, tokens and 429s are visible per service in Prometheus. `EGRESS_MODE=local-only` (default) blocks remote providers. `make egress-test` runs the stack on a network without internet access and checks that every service still operates.
 - Telemetry is off in every image: Python libraries, MLflow and Grafana send no usage data.
@@ -135,6 +136,8 @@ This table is the **single reference for the whole ecosystem** — every lab's o
 | Grafana | `3001` | `3000` | Dashboards |
 
 
+The lab ports (`8002` to `8006`) are open for development. A direct call to a lab does not go through the role and provider checks of studio-core. Close these ports in production.
+
 ---
 
 ## Quick Start
@@ -175,7 +178,7 @@ The script does not replace files that exist. Postgres creates the `studio` data
 make demo
 ```
 
-`make demo` pulls `DEMO_MODEL` (default `llama3.2:3b`) into the stack's Ollama and loads the sample data through the studio API. You can run it again: it does not add items twice. The demo users are `lena` (lead) and `vic` (viewer); their password is `STUDIO_DEMO_PASSWORD` (default `demo-password-1`). Use these users only for a local demo. Follow [docs/demo.md](docs/demo.md) for the script.
+`make demo` pulls `DEMO_MODEL` (default `llama3.2:3b`) into the stack's Ollama and loads the sample data through the studio API. You can run it again: it does not add items twice. The demo users are `lena` (lead) and `vic` (viewer). The team scenarios also use `can`, `ece`, `murat`, `ali`, `okan` (Support) and `ayse`, `burak` (Knowledge). Their password is `STUDIO_DEMO_PASSWORD` (default `demo-password-1`). Use these users only for a local demo. Follow [docs/demo.md](docs/demo.md) for the script.
 
 `make smoke` signs in as the studio admin and runs a release gate on the mock model. The gate goes through studio-core, Postgres, Valkey, the Celery worker and the gateway.
 
