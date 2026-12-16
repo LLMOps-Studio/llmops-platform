@@ -21,6 +21,9 @@
 #   E2E_CLIPS        1: also record the promo clips (e2e/clips.spec.ts;
 #                    WebM files in ../media/clips)
 #   E2E_BENCHMARK    1: also measure the gate duration (scripts/benchmark.py)
+#   E2E_TEST_TIMEOUT_S, E2E_EXPECT_TIMEOUT_S  time of one test and of one
+#                    check (default 2400 and 60 s: a real model on a small
+#                    machine is slow)
 #   E2E_KEEP         1: keep the test stack after the run, to look at it
 #   E2E_OLLAMA_FROM  volume to copy the models from
 #                    (default llmops-platform_ollama_data, when it exists)
@@ -126,6 +129,7 @@ spec() {
   step "spec $1"
   if ! (cd "$UI_DIR" && E2E_BASE_URL=http://localhost:5173 E2E_PASSWORD="$ADMIN_PASSWORD" E2E_MODEL="$MODEL" \
     E2E_REAL="$real" E2E_PLATFORM_DIR="$HERE" E2E_SCREENSHOT_DIR="$HERE/docs/images" \
+    E2E_TEST_TIMEOUT_S="${E2E_TEST_TIMEOUT_S:-2400}" E2E_EXPECT_TIMEOUT_S="${E2E_EXPECT_TIMEOUT_S:-60}" \
     npx playwright test "e2e/$1.spec.ts" --workers=1 --output="test-results/$1"); then
     failed="$failed $1"
   fi
