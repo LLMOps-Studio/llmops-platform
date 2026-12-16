@@ -18,6 +18,8 @@
 #   E2E_UI_DIR       llmops-studio-ui folder with the specs
 #                    (default ../llmops-studio-ui)
 #   E2E_SCREENSHOTS  1: also write the README screenshots to docs/images
+#   E2E_CLIPS        1: also record the promo clips (e2e/clips.spec.ts;
+#                    WebM files in ../media/clips)
 #   E2E_BENCHMARK    1: also measure the gate duration (scripts/benchmark.py)
 #   E2E_KEEP         1: keep the test stack after the run, to look at it
 #   E2E_OLLAMA_FROM  volume to copy the models from
@@ -130,6 +132,10 @@ if [ "${E2E_SCREENSHOTS:-0}" = "1" ]; then
   mkdir -p docs/images
   export E2E_SCREENSHOTS
   spec screenshots
+fi
+if [ "${E2E_CLIPS:-0}" = "1" ]; then
+  export E2E_CLIPS
+  spec clips
 fi
 
 if [ "${E2E_BENCHMARK:-0}" = "1" ]; then
