@@ -145,7 +145,8 @@ fi
 
 if [ "${E2E_BENCHMARK:-0}" = "1" ]; then
   step "benchmark: gate duration"
-  if ! STUDIO_PASSWORD="$ADMIN_PASSWORD" python3 scripts/benchmark.py gate --model "$MODEL" | tee "$OUT/benchmark-gate.txt"; then
+  cd "$HERE"
+  if ! STUDIO_PASSWORD="$ADMIN_PASSWORD" python3 "$HERE/scripts/benchmark.py" gate --model "$MODEL" | tee "$OUT/benchmark-gate.txt"; then
     failed="$failed benchmark"
   fi
 fi
