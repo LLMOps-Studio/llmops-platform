@@ -69,7 +69,7 @@ expect_status "Gateway serves the mock model with a key" 200 \
 if [ "$(curl -fsS --max-time 5 "$BASE:8080/health" | grep -o '"egress_mode":"[a-z-]*"')" = '"egress_mode":"local-only"' ]; then
   expect_status "Gateway blocks a remote provider in local-only mode" 403 \
     -H "Authorization: Bearer $ADMIN_KEY" -H 'content-type: application/json' \
-    -d '{"model":"groq-llama-3.3-70b","messages":[{"role":"user","content":"x"}]}' \
+    -d '{"model":"groq-qwen3.8-27b","messages":[{"role":"user","content":"x"}]}' \
     "$BASE:8080/v1/chat/completions"
 fi
 
