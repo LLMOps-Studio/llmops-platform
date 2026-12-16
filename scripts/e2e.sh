@@ -25,8 +25,16 @@
 #                    (default llama3.2:3b; "mock": the gateway's mock model;
 #                    groq-<name>: a Groq model, no local Ollama; needs
 #                    GROQ_API_KEY in .env. The free Groq plan gives 100
-#                    requests a day for each model: enough for one spec
-#                    such as stage2, not for the full run)
+#                    requests a day and 10 a minute for each model:
+#                    groq-qwen3.8-27b, groq-gpt-oss-20b, groq-gpt-oss-120b)
+#   E2E_JUDGE_MODEL  Groq mode: the model of calls that name no model (the
+#                    LLM judge of the labs). Default: E2E_MODEL. Another
+#                    model takes these requests off the daily limit of
+#                    E2E_MODEL. Set it at "up".
+#   E2E_SPEC_MODELS  model of some specs, for example
+#                    "stage3=groq-gpt-oss-120b,stage4=groq-gpt-oss-120b".
+#                    Only for specs that do not read the demo gates of
+#                    E2E_MODEL: demo, acceptance and stage2 use E2E_MODEL.
 #   E2E_UI_DIR       llmops-studio-ui folder with the specs
 #                    (default ../llmops-studio-ui)
 #   E2E_SCREENSHOTS  1: also write the README screenshots to docs/images
@@ -81,7 +89,7 @@ case "$MODEL" in
     GROQ=1
     export COMPOSE_FILE="docker-compose.yml:docker-compose.groq.yml"
     export COMPOSE_PROFILES="lab-prompt,lab-schema,lab-review,lab-memory,lab-rag,mlflow,monitoring"
-    export GROQ_MODEL="$MODEL"
+    export GROQ_MODEL="${E2E_JUDGE_MODEL:-$MODEL}"
     ;;
 esac
 
@@ -153,6 +161,17 @@ admin_password() {
   sed -n 's/^STUDIO_ADMIN_PASSWORD=//p' secrets/studio.env
 }
 
+# The model of one spec: its entry in E2E_SPEC_MODELS, else E2E_MODEL.
+spec_model() {
+  for pair in $(echo "${E2E_SPEC_MODELS:-}" | tr ',' ' '); do
+    if [ "${pair%%=*}" = "$1" ]; then
+      echo "${pair#*=}"
+      return
+    fi
+  done
+  echo "$MODEL"
+}
+
 # One step on the running test stack; a failure goes to $failed.
 spec() {
   name="$1"
@@ -167,9 +186,10 @@ spec() {
     echo "No spec $name: use demo, acceptance, stage2, stage3, screenshots, clips or benchmark." >&2
     exit 2
   fi
-  step "spec $name"
+  spec_model="$(spec_model "$name")"
+  step "spec $name ($spec_model)"
   [ "$name" = "screenshots" ] && mkdir -p docs/images
-  if ! (cd "$UI_DIR" && E2E_BASE_URL=http://localhost:5173 E2E_PASSWORD="$(cd "$HERE" && admin_password)" E2E_MODEL="$MODEL" \
+  if ! (cd "$UI_DIR" && E2E_BASE_URL=http://localhost:5173 E2E_PASSWORD="$(cd "$HERE" && admin_password)" E2E_MODEL="$spec_model" \
     E2E_REAL="$real" E2E_PLATFORM_DIR="$HERE" E2E_SCREENSHOT_DIR="$HERE/docs/images" \
     E2E_SCREENSHOTS="$([ "$name" = "screenshots" ] && echo 1 || echo "${E2E_SCREENSHOTS:-0}")" \
     E2E_CLIPS="$([ "$name" = "clips" ] && echo 1 || echo "${E2E_CLIPS:-0}")" \

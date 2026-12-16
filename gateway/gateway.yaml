@@ -29,9 +29,11 @@ providers:
     base_url: https://api.groq.com/openai/v1
     api_key_env: GROQ_API_KEY
     local: false
-    # The free tier takes 30 requests per minute: the gateway spaces the
-    # requests, and waits the Retry-After of a 429 before the next attempt.
-    rpm: 30
+    # The free plan takes 10 requests per minute and 100 requests per day
+    # for each model (console.groq.com/docs/rate-limits, 2026-12). The
+    # gateway spaces the requests of the provider, and waits the
+    # Retry-After of a 429 before the next attempt.
+    rpm: 10
     max_concurrency: 2
     queue_timeout_s: 120
     max_retries: 5
@@ -51,6 +53,7 @@ models:
   mock: {provider: mock}
   groq-qwen3.8-27b: {provider: groq, model: qwen/qwen3.8-27b}
   groq-gpt-oss-20b: {provider: groq, model: openai/gpt-oss-20b}
+  groq-gpt-oss-120b: {provider: groq, model: openai/gpt-oss-120b}
   claude-haiku: {provider: anthropic, model: claude-haiku-5-5}
 
 limits:
