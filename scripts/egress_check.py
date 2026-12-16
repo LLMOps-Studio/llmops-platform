@@ -94,7 +94,7 @@ class EgressCheck:
 
     def _remote_blocked(self) -> None:
         try:
-            self._chat("groq-llama-3.3-70b")
+            self._chat("groq-qwen3.8-27b")
         except urllib.error.HTTPError as exc:
             if exc.code == 403:
                 return
