@@ -43,8 +43,10 @@ if [ "$PROJECT" = "llmops-platform" ]; then
   echo "E2E_PROJECT must not be llmops-platform: the test removes its volumes." >&2
   exit 2
 fi
-if docker ps --format '{{.Names}}' | grep -q '^llmops-platform_'; then
-  echo "A stack runs (containers llmops-platform_*). Stop it first: make down." >&2
+# The containers have fixed names (llmops-platform_*) in every project:
+# only a stack of another project blocks the test stack.
+if docker ps --filter name=llmops-platform_ --format '{{.Label "com.docker.compose.project"}}' | grep -qvx "$PROJECT"; then
+  echo "Another stack runs (containers llmops-platform_*). Stop it first: make down." >&2
   exit 2
 fi
 
