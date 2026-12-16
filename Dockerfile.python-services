@@ -30,7 +30,7 @@ ARG INCLUDE_LABS
 ARG INCLUDE_STUDIO
 
 WORKDIR /build
-COPY scripts/repo_ref.sh /usr/local/bin/repo-ref
+COPY --chmod=0755 scripts/repo_ref.sh /usr/local/bin/repo-ref
 
 # 1. Install llmops-common
 RUN echo "${REPO_HEADS}" > /tmp/repo-heads && \
