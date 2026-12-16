@@ -27,7 +27,8 @@ x-python-service: &python-service
       REPO_HEADS: ${REPO_HEADS:-}
       INCLUDE_LABS: "rag,promptops,schema,review,memory"
       INCLUDE_STUDIO: "true"
-  image: llmops-platform-python:latest
+  # Another name keeps a test stack (scripts/e2e.sh) off the images of yours.
+  image: ${PYTHON_IMAGE:-llmops-platform-python:latest}
   # Some labs (e.g. memory-lab) connect to ChromaDB at import time with no
   # retry; if they win the race and start before Chroma is ready, they
   # crash on startup. Unlike ollama/chromadb/mlflow, these services had no
@@ -68,7 +69,7 @@ services:
   gateway:
     build:
       context: https://github.com/LLMOps-Studio/llmops-gateway.git#${GATEWAY_REF:-main}
-    image: llmops-gateway:local
+    image: ${GATEWAY_IMAGE:-llmops-gateway:local}
     container_name: llmops-platform_gateway
     ports:
       - "8080:8080"

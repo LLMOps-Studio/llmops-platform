@@ -2,7 +2,7 @@
 # LLMOps Platform Orchestration
 # =============================================================================
 
-.PHONY: up up-lite up-full configure down clean logs smoke keys egress-test studio-db demo up-groq demo-groq build
+.PHONY: up up-lite up-full configure down clean logs smoke keys egress-test studio-db demo up-groq demo-groq build e2e
 
 # The model of the demo agent versions (studio demo data)
 DEMO_MODEL ?= llama3.2:3b
@@ -98,3 +98,8 @@ smoke:
 # Run the stack on a network without internet access and prove it still works
 egress-test:
 	./scripts/egress_test.sh
+
+# The Playwright e2e on a new test stack of its own (see scripts/e2e.sh).
+# Your stack must be stopped; its volumes do not change.
+e2e:
+	./scripts/e2e.sh
