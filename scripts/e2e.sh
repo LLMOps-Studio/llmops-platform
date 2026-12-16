@@ -77,6 +77,10 @@ real=0
 # run and this machine only runs the services (docker-compose.groq.yml).
 GROQ=0
 case "$MODEL" in
+  mock)
+    # The gateway's mock model needs no Ollama: less memory.
+    export COMPOSE_PROFILES="lab-prompt,lab-schema,lab-review,lab-memory,lab-rag,mlflow,monitoring"
+    ;;
   groq-*)
     GROQ=1
     export COMPOSE_FILE="docker-compose.yml:docker-compose.groq.yml"
