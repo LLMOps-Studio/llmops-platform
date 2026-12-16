@@ -2,7 +2,7 @@
 # LLMOps Platform Orchestration
 # =============================================================================
 
-.PHONY: up up-lite up-full configure down clean logs smoke keys egress-test studio-db demo up-groq demo-groq build e2e
+.PHONY: up up-lite up-full configure down clean logs smoke keys egress-test studio-db demo up-groq demo-groq build e2e e2e-up e2e-spec e2e-down
 
 # The model of the demo agent versions (studio demo data)
 DEMO_MODEL ?= llama3.2:3b
@@ -103,3 +103,15 @@ egress-test:
 # Your stack must be stopped; its volumes do not change.
 e2e:
 	./scripts/e2e.sh
+
+# The same in parts: a test stack that stays, one spec at a time, removal.
+# SPEC: demo (first), acceptance, stage2, screenshots, clips, benchmark.
+# E2E_MODEL=$(GROQ_MODEL) runs the models on Groq instead of this machine.
+e2e-up:
+	./scripts/e2e.sh up
+
+e2e-spec:
+	./scripts/e2e.sh spec $(SPEC)
+
+e2e-down:
+	./scripts/e2e.sh down
