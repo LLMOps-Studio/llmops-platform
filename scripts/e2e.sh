@@ -97,7 +97,12 @@ if [ "$MODEL" != "mock" ] && docker volume inspect "$source_volume" >/dev/null 2
 fi
 
 step "build from the branches"
-REPO_HEADS="$(sh scripts/repo_heads.sh)" docker compose build
+# The Python services share one image. Build it with one service first:
+# parallel builds of a new image name fail with "already exists".
+REPO_HEADS="$(sh scripts/repo_heads.sh)"
+export REPO_HEADS
+docker compose build studio-core
+docker compose build
 echo "studio: ${STUDIO_REF:-main}, ui: ${STUDIO_UI_REF:-main}, gateway: ${GATEWAY_REF:-main}, others: ${REPO_REFS:-${GIT_REF:-main}}"
 
 step "start every service"
