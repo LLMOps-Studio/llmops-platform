@@ -1,6 +1,16 @@
 # -----------------------------------------------------------------------------
 # LLMOps Platform - Centralized Infrastructure Composition
 # -----------------------------------------------------------------------------
+# Profiles (COMPOSE_PROFILES, or `make up STACK="..."`):
+#   (none)      core: gateway, valkey, postgres, studio-core/worker/beat, studio-ui
+#   ollama      the local model server
+#   lab-prompt, lab-schema, lab-review, lab-memory, lab-rag   one lab each
+#               (lab-rag and lab-memory also start chromadb)
+#   mlflow      experiment tracking; without it the labs write MLflow runs
+#               to a folder in their container (STACK_MLFLOW_URI). The
+#               MLFLOW_TRACKING_URI of .env is for labs on the host only.
+#   monitoring  prometheus and grafana
+# `make up` starts all profiles; `make up-lite` core + ollama + lab-prompt.
 
 x-python-service: &python-service
   build:
@@ -13,6 +23,8 @@ x-python-service: &python-service
       STUDIO_REF: ${STUDIO_REF:-main}
       # Branches of the other repositories: "repository=branch,...".
       REPO_REFS: ${REPO_REFS:-}
+      # Commits of those branches (make build), so new commits rebuild.
+      REPO_HEADS: ${REPO_HEADS:-}
       INCLUDE_LABS: "rag,promptops,schema,review,memory"
       INCLUDE_STUDIO: "true"
   image: llmops-platform-python:latest
@@ -32,6 +44,7 @@ services:
   # 1. CORE LLM & STATE INFRASTRUCTURE
   # ==========================================
   ollama:
+    profiles: [ollama]
     image: ollama/ollama:0.32.0
     container_name: llmops-platform_ollama
     ports:
@@ -62,6 +75,8 @@ services:
     environment:
       - GATEWAY_CONFIG=/etc/llmops-gateway/gateway.yaml
       - GATEWAY_KEYS_FILE=/etc/llmops-gateway/keys/keys.yaml
+      # The egress allowlist set on the Providers page stays over restarts.
+      - GATEWAY_STATE_FILE=/var/lib/llmops-gateway/state.json
       - EGRESS_MODE=${EGRESS_MODE:-local-only}
       - VALKEY_URL=redis://valkey:6379/0
       - GROQ_API_KEY=${GROQ_API_KEY:-}
@@ -69,9 +84,13 @@ services:
     volumes:
       - ./gateway/gateway.yaml:/etc/llmops-gateway/gateway.yaml:ro
       - ./gateway/keys/keys.yaml:/etc/llmops-gateway/keys/keys.yaml:ro
+      - gateway_state:/var/lib/llmops-gateway
     depends_on:
-      - ollama
-      - valkey
+      ollama:
+        condition: service_started
+        required: false
+      valkey:
+        condition: service_started
     restart: unless-stopped
     networks:
       - llmops_net
@@ -87,6 +106,7 @@ services:
       - llmops_net
 
   chromadb:
+    profiles: [lab-rag, lab-memory]
     image: chromadb/chroma:0.5.3
     container_name: llmops-platform_chroma
     ports:
@@ -103,6 +123,7 @@ services:
       - llmops_net
 
   mlflow:
+    profiles: [mlflow]
     build: ./mlflow
     image: llmops-platform-mlflow:3.7.0
     container_name: llmops-platform_mlflow
@@ -147,23 +168,36 @@ services:
       - APP_MODULE=llmops_studio.app:app
       - FORWARDED_ALLOW_IPS=${STUDIO_UI_IP:-172.28.0.10}
       - OLLAMA_HOST=http://gateway:8080
+      # The model of a call that names none: the model that `make demo` pulls.
+      - OLLAMA_DEFAULT_MODEL=${DEMO_MODEL:-llama3.2:3b}
       - GATEWAY_URL=http://gateway:8080
       - STUDIO_EXECUTOR=celery
+      # Uploaded datasets and corpora; core, worker and beat share the volume.
+      - STUDIO_UPLOADS_DIR=/data/uploads
       - VALKEY_URL=redis://valkey:6379/1
-      - MLFLOW_TRACKING_URI=http://mlflow:5000
+      - MLFLOW_TRACKING_URI=${STACK_MLFLOW_URI:-http://mlflow:5000}
       - CHROMA_HOST=chromadb
       - CHROMA_PORT=8000
       - REVIEW_LAB_URL=http://review-lab:8000
       - MEMORY_LAB_URL=http://memory-lab:8000
+      # The admin key of studio-core for the gateway admin API (Providers).
+      - GATEWAY_ADMIN_KEY_FILE=/run/llmops/gateway-admin.env
+    volumes:
+      - studio_uploads:/data/uploads
+      # Only studio-core has the key; the worker and beat do not need it.
+      - ./gateway/keys/studio-admin.env:/run/llmops/gateway-admin.env:ro
     ports:
       - "8000:8000"
     depends_on:
-      - gateway
-      - postgres
-      - valkey
-      - mlflow
-      - review-lab
-      - memory-lab
+      gateway:
+        condition: service_started
+      postgres:
+        condition: service_started
+      valkey:
+        condition: service_started
+      mlflow:
+        condition: service_started
+        required: false
 
   # Executes workflow and gate runs. Scale out: docker compose up -d
   # --scale studio-worker=3. The gateway limits the calls per provider,
@@ -172,6 +206,8 @@ services:
     <<: *python-service
     env_file: *studio-env
     environment: *studio-environment
+    volumes:
+      - studio_uploads:/data/uploads
     command: ["celery", "-A", "llmops_studio.worker.app", "worker",
               "-Q", "runs", "--concurrency", "2", "--loglevel", "INFO"]
     depends_on:
@@ -183,6 +219,8 @@ services:
     <<: *python-service
     env_file: *studio-env
     environment: *studio-environment
+    volumes:
+      - studio_uploads:/data/uploads
     container_name: llmops-platform_studio_beat
     command: ["celery", "-A", "llmops_studio.worker.app", "beat",
               "--schedule", "/tmp/celerybeat-schedule", "--loglevel", "INFO"]
@@ -190,26 +228,32 @@ services:
       - studio-core
 
   rag-lab:
+    profiles: [lab-rag]
     <<: *python-service
     env_file: gateway/keys/rag-lab.env
     container_name: llmops-platform_rag_lab
     environment:
       - APP_MODULE=rag_benchmark_lab.api:app
       - OLLAMA_HOST=http://gateway:8080
-      - MLFLOW_TRACKING_URI=http://mlflow:5000
+      # The model of a call that names none: the model that `make demo` pulls.
+      - OLLAMA_DEFAULT_MODEL=${DEMO_MODEL:-llama3.2:3b}
+      - MLFLOW_TRACKING_URI=${STACK_MLFLOW_URI:-http://mlflow:5000}
       - CHROMA_HOST=chromadb
       - CHROMA_PORT=8000
     ports:
       - "8002:8000"
 
   promptops-lab:
+    profiles: [lab-prompt]
     <<: *python-service
     env_file: gateway/keys/promptops-lab.env
     container_name: llmops-platform_promptops_lab
     environment:
       - APP_MODULE=promptops_lab.api:app
       - OLLAMA_HOST=http://gateway:8080
-      - MLFLOW_TRACKING_URI=http://mlflow:5000
+      # The model of a call that names none: the model that `make demo` pulls.
+      - OLLAMA_DEFAULT_MODEL=${DEMO_MODEL:-llama3.2:3b}
+      - MLFLOW_TRACKING_URI=${STACK_MLFLOW_URI:-http://mlflow:5000}
       # Saved prompt versions stay over restarts.
       - PROMPTOPS_PROMPTS_DIR=/data/prompts
     volumes:
@@ -218,17 +262,21 @@ services:
       - "8003:8000"
 
   schema-lab:
+    profiles: [lab-schema]
     <<: *python-service
     env_file: gateway/keys/schema-lab.env
     container_name: llmops-platform_schema_lab
     environment:
       - APP_MODULE=schema_lab.api:app
       - OLLAMA_HOST=http://gateway:8080
-      - MLFLOW_TRACKING_URI=http://mlflow:5000
+      # The model of a call that names none: the model that `make demo` pulls.
+      - OLLAMA_DEFAULT_MODEL=${DEMO_MODEL:-llama3.2:3b}
+      - MLFLOW_TRACKING_URI=${STACK_MLFLOW_URI:-http://mlflow:5000}
     ports:
       - "8004:8000"
 
   review-lab:
+    profiles: [lab-review]
     <<: *python-service
     env_file:
       - gateway/keys/review-lab.env
@@ -237,17 +285,22 @@ services:
     environment:
       - APP_MODULE=review_lab.api:app
       - OLLAMA_HOST=http://gateway:8080
+      # The model of a call that names none: the model that `make demo` pulls.
+      - OLLAMA_DEFAULT_MODEL=${DEMO_MODEL:-llama3.2:3b}
     ports:
       - "8005:8000"
 
   memory-lab:
+    profiles: [lab-memory]
     <<: *python-service
     env_file: gateway/keys/memory-lab.env
     container_name: llmops-platform_memory_lab
     environment:
       - APP_MODULE=memory_lab.api:app
       - OLLAMA_HOST=http://gateway:8080
-      - MLFLOW_TRACKING_URI=http://mlflow:5000
+      # The model of a call that names none: the model that `make demo` pulls.
+      - OLLAMA_DEFAULT_MODEL=${DEMO_MODEL:-llama3.2:3b}
+      - MLFLOW_TRACKING_URI=${STACK_MLFLOW_URI:-http://mlflow:5000}
       - CHROMA_HOST=chromadb
       - CHROMA_PORT=8000
       - FEEDBACK_DB_PATH=/data/feedback.db
@@ -304,6 +357,7 @@ services:
       - llmops_net
 
   prometheus:
+    profiles: [monitoring]
     image: prom/prometheus:v3.5.0
     container_name: llmops-platform_prometheus
     ports:
@@ -315,6 +369,7 @@ services:
       - llmops_net
 
   grafana:
+    profiles: [monitoring]
     image: grafana/grafana:12.1.0
     container_name: llmops-platform_grafana
     ports:
@@ -347,6 +402,7 @@ networks:
           ip_range: ${LLMOPS_DYNAMIC_RANGE:-172.28.0.128/25}
 
 volumes:
+  gateway_state:
   promptops_data:
   memory_data:
   ollama_data:
@@ -354,3 +410,4 @@ volumes:
   mlflow_data:
   pg_data:
   grafana_data:
+  studio_uploads:

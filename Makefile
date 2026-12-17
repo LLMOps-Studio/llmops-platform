@@ -2,12 +2,26 @@
 # LLMOps Platform Orchestration
 # =============================================================================
 
-.PHONY: up down clean logs smoke keys egress-test studio-db demo up-groq demo-groq
+.PHONY: up up-lite up-full configure down clean logs smoke keys egress-test studio-db demo up-groq demo-groq build
 
 # The model of the demo agent versions (studio demo data)
 DEMO_MODEL ?= llama3.2:3b
+# The default model of the labs and studio-core (docker-compose.yml).
+export DEMO_MODEL
 # The gateway alias of the Groq model for up-groq and demo-groq
 GROQ_MODEL ?= groq-qwen3.8-27b
+
+# Compose profiles (docker-compose.yml): the core services always run.
+PROFILES_FULL := ollama,lab-prompt,lab-schema,lab-review,lab-memory,lab-rag,mlflow,monitoring
+PROFILES_LITE := core,ollama,lab-prompt
+comma := ,
+empty :=
+space := $(empty) $(empty)
+# STACK="ollama lab-prompt" selects the profiles. Without STACK: the
+# COMPOSE_PROFILES line of .env (make configure), else all profiles.
+PROFILES = $(or $(subst $(space),$(comma),$(strip $(STACK))),$(shell sed -n 's/^COMPOSE_PROFILES=//p' .env 2>/dev/null | tail -n 1),$(PROFILES_FULL))
+# The same profiles without the local Ollama (Groq mode)
+PROFILES_GROQ = $(or $(subst $(space),$(comma),$(strip $(filter-out ollama,$(subst $(comma),$(space),$(PROFILES))))),core)
 
 # Create the gateway API keys and the stack secrets (does nothing when they exist)
 keys:
@@ -20,9 +34,28 @@ studio-db: keys
 	docker compose up -d postgres
 	docker compose exec -T postgres sh /docker-entrypoint-initdb.d/10-studio.sh
 
-# Start the full stack (gateway, infrastructure, labs, Studio, UI, monitoring)
+# Build the images from GitHub. STUDIO_REF, STUDIO_UI_REF, GATEWAY_REF and
+# REPO_REFS select branches; a new commit on any of them is built, not
+# taken from the build cache.
+build:
+	REPO_HEADS=$$(sh scripts/repo_heads.sh) COMPOSE_PROFILES=$(PROFILES_FULL) docker compose build
+
+# Choose the profiles for this computer (shows RAM and GPU) and write
+# COMPOSE_PROFILES to .env. Other lines of .env do not change.
+configure:
+	python3 scripts/configure.py
+
+# Start the stack with PROFILES (see above)
 up: keys
-	docker compose up -d
+	sh scripts/stack_up.sh "$(PROFILES)"
+
+# Core, Ollama and the prompt lab: about 4 GB of RAM plus the model
+up-lite: keys
+	sh scripts/stack_up.sh "$(PROFILES_LITE)"
+
+# Every service: labs, MLflow and monitoring
+up-full: keys
+	sh scripts/stack_up.sh "$(PROFILES_FULL)"
 
 # Pull the demo model and load the sample data: team "support", a lead
 # (lena), a viewer (vic) and refund-bot v1/v2. Safe to run again.
@@ -38,8 +71,7 @@ demo:
 # https://console.groq.com/keys).
 up-groq: keys
 	@grep -q '^GROQ_API_KEY=.' .env || { echo "Set GROQ_API_KEY in .env first." >&2; exit 1; }
-	GROQ_MODEL=$(GROQ_MODEL) docker compose -f docker-compose.yml -f docker-compose.groq.yml up -d
-	docker compose stop ollama
+	GROQ_MODEL=$(GROQ_MODEL) sh scripts/stack_up.sh "$(PROFILES_GROQ)" -f docker-compose.yml -f docker-compose.groq.yml
 
 # The demo data with the Groq model (no model download)
 demo-groq:
@@ -49,11 +81,11 @@ demo-groq:
 
 # Stop and remove all containers
 down:
-	docker compose down
+	COMPOSE_PROFILES=$(PROFILES_FULL) docker compose down
 
 # Stop and remove all containers and local volumes
 clean:
-	docker compose down -v
+	COMPOSE_PROFILES=$(PROFILES_FULL) docker compose down -v
 
 # Follow the logs of all services
 logs:

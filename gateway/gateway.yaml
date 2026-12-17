@@ -35,7 +35,9 @@ providers:
     max_concurrency: 2
     queue_timeout_s: 120
     max_retries: 5
-    max_retry_wait_s: 30
+    # The free tier also limits tokens per minute; its Retry-After can be
+    # up to a minute.
+    max_retry_wait_s: 65
   anthropic:
     kind: anthropic
     base_url: https://api.anthropic.com

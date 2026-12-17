@@ -43,6 +43,9 @@ class GatewayKeyGenerator:
         ServiceKey("review-lab", "platform", "review-lab"),
         ServiceKey("memory-lab", "platform", "memory-lab"),
         ServiceKey("admin", "platform", admin=True),
+        # studio-core reads the provider status and changes the egress
+        # allowlist with this key (the Providers page of the platform admin).
+        ServiceKey("studio-admin", "platform", admin=True),
     )
 
     def __init__(self, output_dir: Path = DEFAULT_DIR) -> None:
@@ -56,6 +59,9 @@ class GatewayKeyGenerator:
         args = parser.parse_args()
         generator = cls()
         if generator.keys_file.exists() and not args.force:
+            added = generator.add_missing()
+            if added:
+                print(f"Added gateway keys: {', '.join(added)}.")
             print(f"Gateway keys exist ({generator.keys_file}). Use --force to rotate.")
             return 0
         generator.generate()
@@ -74,6 +80,21 @@ class GatewayKeyGenerator:
             self._write_env(service, raw)
         self.keys_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
         self.keys_file.chmod(0o644)
+
+    def add_missing(self) -> list[str]:
+        """Add a key for each service that has none; other keys stay."""
+        text = self.keys_file.read_text(encoding="utf-8")
+        added = []
+        for service in self.SERVICES:
+            if f"  - name: {service.name}\n" in text:
+                continue
+            raw = self.PREFIX + secrets.token_urlsafe(24)
+            text = text.rstrip("\n") + "\n" + "\n".join(self._yaml_entry(service, raw)) + "\n"
+            self._write_env(service, raw)
+            added.append(service.name)
+        if added:
+            self.keys_file.write_text(text, encoding="utf-8")
+        return added
 
     def _yaml_entry(self, service: ServiceKey, raw: str) -> list[str]:
         digest = self.HASH_SCHEME + hashlib.sha256(raw.encode()).hexdigest()
