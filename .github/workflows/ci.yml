@@ -55,13 +55,14 @@ jobs:
       - name: Start the stack
         run: docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d
 
+      # Without COMPOSE_PROFILES only the core services start: studio,
+      # gateway, postgres, valkey and the UI. MLflow, ChromaDB and the labs
+      # are profiles; the smoke test checks them only when they run.
       - name: Wait for services to become healthy
         run: |
           for i in $(seq 1 30); do
             if curl -sf http://localhost:8000/health >/dev/null \
-              && curl -sf http://localhost:8080/health >/dev/null \
-              && curl -sf http://localhost:5000/health >/dev/null \
-              && curl -sf http://localhost:8088/api/v1/heartbeat >/dev/null; then
+              && curl -sf http://localhost:8080/health >/dev/null; then
               echo "Stack is up."
               exit 0
             fi
@@ -75,11 +76,11 @@ jobs:
         if: failure()
         run: |
           docker compose -f docker-compose.yml -f docker-compose.ci.yml ps -a
-          for svc in gateway studio-core mlflow chromadb postgres; do
+          for svc in gateway studio-core studio-worker postgres; do
             echo "===== $svc ====="
             docker compose -f docker-compose.yml -f docker-compose.ci.yml logs --tail=60 "$svc" || true
           done
-          for url in http://localhost:8000/health http://localhost:5000/health http://localhost:8088/api/v1/heartbeat; do
+          for url in http://localhost:8000/health http://localhost:8080/health; do
             echo "$url -> $(curl -s -o /dev/null -w '%{http_code}' "$url")"
           done
 
