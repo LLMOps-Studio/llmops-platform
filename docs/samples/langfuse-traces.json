@@ -1,0 +1,105 @@
+[
+  {
+    "id": "trace-1",
+    "name": "docs-answer",
+    "timestamp": "2026-12-15T10:01:00.000Z",
+    "input": {
+      "messages": [
+        {
+          "role": "system",
+          "content": "Answer refund questions with yes or no."
+        },
+        {
+          "role": "user",
+          "content": "Can I get a refund on day 2 with 15 API calls?"
+        }
+      ]
+    },
+    "output": "yes",
+    "metadata": {
+      "expected": "yes"
+    }
+  },
+  {
+    "id": "trace-2",
+    "name": "docs-answer",
+    "timestamp": "2026-12-15T10:02:00.000Z",
+    "input": {
+      "messages": [
+        {
+          "role": "system",
+          "content": "Answer refund questions with yes or no."
+        },
+        {
+          "role": "user",
+          "content": "Can I get a refund on day 45 with 3 API calls?"
+        }
+      ]
+    },
+    "output": "yes",
+    "metadata": {
+      "expected": "no"
+    }
+  },
+  {
+    "id": "trace-3",
+    "name": "docs-answer",
+    "timestamp": "2026-12-15T10:03:00.000Z",
+    "input": {
+      "messages": [
+        {
+          "role": "system",
+          "content": "Answer refund questions with yes or no."
+        },
+        {
+          "role": "user",
+          "content": "Can I get a refund on day 7 with 800 API calls?"
+        }
+      ]
+    },
+    "output": "no",
+    "metadata": {
+      "expected": "no"
+    }
+  },
+  {
+    "id": "trace-4",
+    "name": "docs-answer",
+    "timestamp": "2026-12-15T10:04:00.000Z",
+    "input": {
+      "messages": [
+        {
+          "role": "system",
+          "content": "Answer refund questions with yes or no."
+        },
+        {
+          "role": "user",
+          "content": "hello?"
+        }
+      ]
+    },
+    "output": "Hello! How can I help?",
+    "metadata": {
+      "expected": "no"
+    }
+  },
+  {
+    "id": "trace-5",
+    "name": "docs-answer",
+    "timestamp": "2026-12-15T10:05:00.000Z",
+    "input": {
+      "messages": [
+        {
+          "role": "system",
+          "content": "Answer refund questions with yes or no."
+        },
+        {
+          "role": "user",
+          "content": "Can I get a refund on day 13 with no API calls?"
+        }
+      ]
+    },
+    "output": "yes",
+    "metadata": {}
+  }
+]

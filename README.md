@@ -183,6 +183,25 @@ This single command brings up Ollama, ChromaDB, MLflow, Studio Core + UI, and al
 
 ---
 
+## Benchmarks
+
+`scripts/benchmark.py` measures a running stack. It uses only the Python standard library.
+
+```bash
+python3 scripts/benchmark.py gateway --n 200
+STUDIO_PASSWORD=<admin password> python3 scripts/benchmark.py gate --model mock
+STUDIO_PASSWORD=<admin password> python3 scripts/benchmark.py gate --model llama3.2:3b
+```
+
+- **Latency that the gateway adds:** n calls to the mock model. For each call, the time that the client measures minus the time with the provider (header `X-Upstream-Seconds`). It includes the key check, the rate limit, the queue and the HTTP hops, but not the model.
+- **Gate duration:** one gate of the `chat` suite (40 items) for a new version of the agent `bench-<model>` in team `support`. It needs the demo data (`make demo`).
+
+Results are given with n, as p50 and p95. They depend on the machine: the numbers below are for one machine and are not a promise.
+
+| Measurement | n | p50 | p95 | Machine |
+|---|---|---|---|---|
+| Latency that the gateway adds (mock model) | 200 | 3.0 ms | 3.9 ms | WSL2, Docker Desktop: 8 CPUs, 7.7 GB RAM; 2026-12-15 |
+
 ## Build Architecture: One Shared Python Image
 
 ```mermaid

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.2.0 (Stage 2: one person, more projects and agents)
+
+### Added
+- `make e2e` (`scripts/e2e.sh`): the Playwright specs one time on a new test stack of its own, then the test stack is removed. The volumes of your stack do not change.
+- GitHub workflow **E2E**: the same script with the mock model. It starts by hand only.
+- `scripts/benchmark.py`: the latency that the gateway adds, and the duration of a gate. Results in the README.
+- README screenshots (`docs/images/`).
+- Demo steps 11 to 13: a second project, the datasets of an agent, golden set rows from a trace file (`docs/samples/langfuse-traces.json`).
+
+### Changed
+- `PYTHON_IMAGE` and `GATEWAY_IMAGE` set the image names, so a test stack does not replace the images of your stack.
+
 ## 0.1.0 (Stage 1: one person, one agent)
 
 ### Added
