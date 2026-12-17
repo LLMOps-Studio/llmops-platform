@@ -173,6 +173,10 @@ services:
       - OLLAMA_DEFAULT_MODEL=${DEMO_MODEL:-llama3.2:3b}
       - GATEWAY_URL=http://gateway:8080
       - STUDIO_EXECUTOR=celery
+      # Runs at the same time on all workers, and of one project; more
+      # runs wait in the studio queue.
+      - STUDIO_MAX_RUNNING=${STUDIO_MAX_RUNNING:-4}
+      - STUDIO_MAX_RUNNING_PER_PROJECT=${STUDIO_MAX_RUNNING_PER_PROJECT:-2}
       # Uploaded datasets and corpora; core, worker and beat share the volume.
       - STUDIO_UPLOADS_DIR=/data/uploads
       - VALKEY_URL=redis://valkey:6379/1
