@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 (Stage 4: fleet, run queue and project quotas)
+
+### Added
+- `make demo FLEET=N` (`STUDIO_DEMO_FLEET`): N agents with one gate each, on the mock model, through the normal API and the run queue.
+- `STUDIO_MAX_RUNNING` and `STUDIO_MAX_RUNNING_PER_PROJECT` in docker-compose: the limits of the run queue.
+- `scripts/e2e.sh spec stage4` (`make e2e-spec SPEC=stage4`): the nightly check (S10, S15, S16), the run queue and the project quota. `make e2e` runs it after stage3.
+
 ## 0.3.0 (Stage 3: teams, projects and project roles)
 
 ### Added
