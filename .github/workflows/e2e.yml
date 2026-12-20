@@ -1,0 +1,72 @@
+name: E2E
+
+# The full Playwright e2e (scripts/e2e.sh) on a new stack with the mock
+# model. It takes long, so it does not run on pull requests: start it by
+# hand, one time, before the pull requests of a stage are merged.
+on:
+  workflow_dispatch:
+    inputs:
+      studio_ref:
+        description: Branch of llmops-studio
+        default: main
+      ui_ref:
+        description: Branch of llmops-studio-ui (also the specs)
+        default: main
+      gateway_ref:
+        description: Branch of llmops-gateway
+        default: main
+      repo_refs:
+        description: 'Branches of the other repositories: "repository=branch,..."'
+        default: ''
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      STUDIO_REF: ${{ inputs.studio_ref }}
+      STUDIO_UI_REF: ${{ inputs.ui_ref }}
+      GATEWAY_REF: ${{ inputs.gateway_ref }}
+      REPO_REFS: ${{ inputs.repo_refs }}
+      E2E_MODEL: mock
+      E2E_UI_DIR: ${{ github.workspace }}/llmops-studio-ui
+      # No GPU on the runner: the CI override removes the GPU reservation.
+      COMPOSE_FILE: docker-compose.yml:docker-compose.ci.yml
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/checkout@v4
+        with:
+          repository: LLMOps-Studio/llmops-studio-ui
+          ref: ${{ inputs.ui_ref }}
+          path: llmops-studio-ui
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: llmops-studio-ui/package-lock.json
+
+      - name: Install Playwright
+        working-directory: llmops-studio-ui
+        run: npm ci && npx playwright install --with-deps chromium
+
+      - name: Run the e2e
+        run: ./scripts/e2e.sh
+
+      - name: Keep the logs and the Playwright traces
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: |
+            e2e-results/
+            llmops-studio-ui/test-results/
+          retention-days: 7

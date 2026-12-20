@@ -15,7 +15,7 @@ real local model (llama3.2:3b). No data goes out of the machine.
 
    | Item | Value |
    |---|---|
-   | Team | `support` |
+   | Team | `support`, with the team project `support` (Customer Support) |
    | Lead | `lena` (password: `STUDIO_DEMO_PASSWORD`, default `demo-password-1`) |
    | Viewer | `vic` (same password) |
    | Agents | `support/refund-bot` (v1, v2), `support/ticket-triage` (no versions) |
@@ -57,7 +57,7 @@ A gate run takes approximately 3 minutes because of the request limit.
 |---|---|---|
 | 1. Cold start | Run `make up`. Open the UI. | All services start with one command. The header shows the gateway and `egress local-only`. |
 | 2. Sign in, How to use | Sign in as `admin`. The first sign-in in a browser opens **How to use**. | The release flow in five steps. Hover a term (Wilson, p95): it shows its meaning. The **Getting started** list on the Fleet page ticks steps from real data. |
-| 3. Team, users, agent, version | **Teams**: see `support` with `lena` (lead) and `vic` (viewer). **Agents**: register `support/demo-bot` (chat). On its page, create a version. | A version is a model plus a prompt. The same spec gives the same version (content hash). |
+| 3. Team, users, agent, version | **Teams**: see `support` with `lena` (lead) and `vic` (viewer). In the header, select the project **Customer Support**. **Agents**: register `support/demo-bot` (chat). On its page, create a version. | A version is a model plus a prompt. The same spec gives the same version (content hash). |
 | 4. Labs | Open each lab. Do one job in each (see section 3). | Each lab is a separate service, a Studio node, and has its own API docs. |
 | 5. Datasets, Prompts | **Datasets** → **Built-in**: `suites/chat.jsonl`, 40 items, sha256, used by `chat@1`. **Prompts**: `refund-answer` with versions 1 and 2, and the agent versions that use each. | The dataset hash goes into each gate report. A changed file makes old results stale. |
 | 5b. Your golden set | **Datasets**: upload a JSONL file with `question` and `label` (check for suite `chat`). Edit a row, add a note, **Save as new version**. On an agent page, **Gate settings**: pick the dataset and its version 2, then **Run gate**. | Every edit is a new version with its own sha256; version 1 does not change. The gate uses the agent's dataset. Fewer rows than the suite minimum give NOT ENOUGH DATA, not a PASS. |
@@ -71,7 +71,10 @@ A gate run takes approximately 3 minutes because of the request limit.
 | 8d. Code reviewer gate | **Agents**: register `support/reviewer` (code). Create a version with a model and team rules as the prompt. **Run gate**. | Suite `code`: the review lab reviews 50 snippets. **Security recall** and **Finding precision** with their intervals. |
 | 9. Observability, egress | Open **Observability**. Then send a call to a remote model (command below the table). | Latency p50/p95/p99 with n per key and model, from the gateway. The remote call gets HTTP 403: in local-only mode no data leaves the machine. |
 | 9b. Providers | Sign in as `admin`. Open **Providers**. | The API key status of each provider (the key itself is never shown), the egress allowlist and the token prices. A change goes to the audit log. |
-| 10. Viewer access | Sign in as `vic`. | The viewer sees the fleet and the reports. There are no Run gate, Promote or Register buttons. |
+| 10. Viewer access | Sign in as `vic`. Select the project **Customer Support**. | The viewer sees the fleet and the reports. There are no Run gate, Promote or Register buttons in the team project. |
+| 11. A second project | Sign in as a user with no team. **Projects** → **New project**: `docs-rag`. Use the project picker in the header to go between the personal project and `docs-rag`. Upload a dataset `golden` in both. | Each page (Fleet, Agents, Gate runs, Datasets, Prompts, Studio, Runs) shows only the selected project. The same name in two projects is not a conflict. The link has `?project=`: a reload or a shared link opens the same project. A team project is visible only to the members of its team. |
+| 12. Agent datasets | Open an agent of `docs-rag` and run a gate. See the **Datasets** card. Click **Create and use**. | The card shows each dataset version that the gates read, with its sha256, the number of gates and the last verdict. The new golden set is a copy of the suite's dataset; the next gate reads it. |
+| 13. Golden set rows from traces | **Datasets** → **Import traces**. Upload `docs/samples/langfuse-traces.json` (format Langfuse). **Fields of**: suite `chat`; `question` ← `last_user`, `label` ← `metadata.expected`. **Make candidates**. Fill the empty label of one row, reject a bad row, select the rest and **Add to dataset** `golden`. | The candidates are not in a dataset until you accept them. A row without an expected answer cannot be accepted. The accepted rows are one new version of the dataset. The same trace uploaded again does not make a candidate again. OTel (OTLP JSON) and JSONL files work the same way. |
 
 The remote call of step 9:
 
@@ -107,6 +110,8 @@ curl -s -o /dev/null -w '%{http_code}\n' localhost:8080/v1/chat/completions \
 
 ## 5. Automatic check
 
+`make e2e` runs every check below one time on a new test stack (compose project `llmops-e2e`), then removes the test stack. Stop your stack first (`make down`). The volumes of your stack do not change; the models are copied from its Ollama volume. Options are in `scripts/e2e.sh`, for example `E2E_KEEP=1` to keep the test stack after a failure. The GitHub workflow **E2E** runs the same script with the mock model; start it by hand.
+
 The UI repository has a Playwright test of this script:
 
 ```bash
@@ -115,6 +120,8 @@ E2E_BASE_URL=http://localhost:5173 E2E_PASSWORD=<admin password> npx playwright 
 ```
 
 `e2e/acceptance.spec.ts` checks the other Stage 1 scenarios: the labs of the deployment and the Providers page, RAG as steps, the code reviewer gate, and speed and tokens. Run it after `demo.spec.ts`.
+
+`e2e/stage2.spec.ts` checks steps 11 to 13, the old team addresses and the `llmops` CLI. Run it after `demo.spec.ts`. Set `E2E_PLATFORM_DIR` to this folder to also run the CLI in the studio-core container.
 
 Add `E2E_REAL=1` to also check the verdicts (v1 FAIL, v2 PASS). With a
 Groq model, also add `E2E_MODEL=groq-qwen3.8-27b`.
