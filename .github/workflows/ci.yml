@@ -36,6 +36,11 @@ jobs:
 
   build-and-smoke-test:
     runs-on: ubuntu-latest
+    env:
+      # The labs, ChromaDB and MLflow are compose profiles: start them, so
+      # the smoke and egress tests check them. Ollama stays off; the
+      # gateway's mock model serves the LLM calls.
+      COMPOSE_PROFILES: lab-prompt,lab-schema,lab-review,lab-memory,lab-rag,mlflow
     needs: validate-compose
     steps:
       - uses: actions/checkout@v4
@@ -75,7 +80,7 @@ jobs:
         if: failure()
         run: |
           docker compose -f docker-compose.yml -f docker-compose.ci.yml ps -a
-          for svc in gateway studio-core mlflow chromadb postgres; do
+          for svc in gateway studio-core studio-worker mlflow chromadb postgres; do
             echo "===== $svc ====="
             docker compose -f docker-compose.yml -f docker-compose.ci.yml logs --tail=60 "$svc" || true
           done
