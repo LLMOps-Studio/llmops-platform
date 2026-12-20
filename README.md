@@ -159,6 +159,8 @@ make up            # keys, then the release images from GHCR, then the stack
 | Release images from GHCR (`ghcr.io/llmops-studio/llmops-python`, `llmops-gateway`, `llmops-studio-ui`) | `make up`. `LLMOPS_VERSION=v1.0.0` selects a version; the default is `latest`. |
 | Build from source (a branch, your changes) | `make build`, then `make up PULL=0`. `STUDIO_REF`, `STUDIO_UI_REF`, `GATEWAY_REF` and `REPO_REFS` select the branches. |
 
+For a first gate in 10 minutes, follow [docs/quickstart.md](docs/quickstart.md).
+
 When an image cannot be pulled, `make up` builds it from source. A tag `vX.Y.Z` of this repository starts the **Release images** workflow, which builds the three images from the same tag of each repository. Your gateway admin key is in `gateway/keys/admin.env`:
 
 ```bash
