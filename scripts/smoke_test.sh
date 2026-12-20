@@ -103,12 +103,13 @@ if curl -fsS --max-time 10 -c "$JAR" -H 'content-type: application/json' \
     curl -sS --max-time 10 -b "$JAR" -H "X-CSRF-Token: $CSRF" \
       -H 'content-type: application/json' -d "$2" "$BASE:8000$1"
   }
+  # The agent goes to the admin's personal project: a team project needs
+  # the admin as a team member.
   AGENT="smoke-$(date +%s)"
-  studio_post /api/v1/teams '{"slug":"smoke","name":"Smoke test"}' >/dev/null
-  studio_post /api/v1/teams/smoke/agents "{\"slug\":\"$AGENT\",\"type\":\"rag\"}" >/dev/null
-  studio_post "/api/v1/teams/smoke/agents/$AGENT/versions" \
+  studio_post /api/v1/agents "{\"slug\":\"$AGENT\",\"type\":\"rag\"}" >/dev/null
+  studio_post "/api/v1/agents/$AGENT/versions" \
     '{"model":"mock","prompt":{"name":"smoke","template":"Context: {context}\nQuestion: {question}"}}' >/dev/null
-  GATE_ID=$(studio_post "/api/v1/teams/smoke/agents/$AGENT/versions/1/gates" '{"suite":"rag"}' \
+  GATE_ID=$(studio_post "/api/v1/agents/$AGENT/versions/1/gates" '{"suite":"rag"}' \
     | sed -n 's/.*"id":\([0-9]*\).*/\1/p')
   VERDICT=""
   for _ in $(seq 60); do
