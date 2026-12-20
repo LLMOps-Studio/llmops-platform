@@ -19,6 +19,11 @@ case ",$PROFILES," in
 esac
 
 echo "Profiles: $PROFILES"
+# The release images from GHCR. A service whose image cannot be pulled is
+# built from source by `up` (the build section of docker-compose.yml).
+if [ "${STACK_PULL:-1}" = "1" ]; then
+  COMPOSE_PROFILES="$PROFILES" docker compose "$@" pull --ignore-pull-failures --quiet || true
+fi
 COMPOSE_PROFILES="$PROFILES" docker compose "$@" up -d
 
 # Services of a profile that is not selected now, but may run from before.

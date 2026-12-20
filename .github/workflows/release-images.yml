@@ -1,0 +1,82 @@
+name: Release images
+
+# A tag vX.Y.Z builds the three images of the stack from the same tag of
+# each repository and pushes them to GHCR with the tags vX.Y.Z and latest:
+#
+#   ghcr.io/llmops-studio/llmops-python      studio-core and the five labs
+#   ghcr.io/llmops-studio/llmops-gateway     llmops-gateway
+#   ghcr.io/llmops-studio/llmops-studio-ui   the UI
+#
+# Tag every repository with the same version before this tag (CHANGELOG).
+# `make up` pulls these images; `make build` builds from source.
+
+on:
+  push:
+    tags: ["v*.*.*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Tag of every repository to build, e.g. v1.0.0
+        required: true
+
+concurrency:
+  group: release-images-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io/llmops-studio
+  VERSION: ${{ inputs.version || github.ref_name }}
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: llmops-python
+            context: .
+            file: Dockerfile.python-services
+          - name: llmops-gateway
+            context: https://github.com/LLMOps-Studio/llmops-gateway.git
+            file: Dockerfile
+          - name: llmops-studio-ui
+            context: https://github.com/LLMOps-Studio/llmops-studio-ui.git
+            file: Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.VERSION }}
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # A git context reads the tag after "#"; the local context (the
+      # Python image) clones each repository at the tag (build args).
+      - name: Build and push ${{ matrix.name }}
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context == '.' && '.' || format('{0}#{1}', matrix.context, env.VERSION) }}
+          file: ${{ matrix.file }}
+          push: true
+          build-args: |
+            GIT_ORG=LLMOps-Studio
+            GIT_REF=${{ env.VERSION }}
+            STUDIO_REF=${{ env.VERSION }}
+            INCLUDE_LABS=rag,promptops,schema,review,memory
+            INCLUDE_STUDIO=true
+          labels: |
+            org.opencontainers.image.source=https://github.com/LLMOps-Studio/llmops-platform
+            org.opencontainers.image.version=${{ env.VERSION }}
+          tags: |
+            ${{ env.REGISTRY }}/${{ matrix.name }}:${{ env.VERSION }}
+            ${{ env.REGISTRY }}/${{ matrix.name }}:latest

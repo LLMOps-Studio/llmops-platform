@@ -147,11 +147,17 @@ The lab ports (`8002` to `8006`) are open for development. A direct call to a la
 git clone https://github.com/LLMOps-Studio/llmops-platform.git
 cd llmops-platform
 cp .env.example .env
-make keys          # gateway API keys (gateway/keys/) and stack secrets (secrets/), git-ignored
-docker compose up --build
+make up            # keys, then the release images from GHCR, then the stack
 ```
 
-`make up` creates the keys and starts the stack in one step. Your gateway admin key is in `gateway/keys/admin.env`:
+`make up` creates the gateway API keys (`gateway/keys/`) and the stack secrets (`secrets/`), which git ignores. Then it pulls the release images and starts the stack.
+
+| Images | Command |
+|---|---|
+| Release images from GHCR (`ghcr.io/llmops-studio/llmops-python`, `llmops-gateway`, `llmops-studio-ui`) | `make up`. `LLMOPS_VERSION=v1.0.0` selects a version; the default is `latest`. |
+| Build from source (a branch, your changes) | `make build`, then `make up PULL=0`. `STUDIO_REF`, `STUDIO_UI_REF`, `GATEWAY_REF` and `REPO_REFS` select the branches. |
+
+When an image cannot be pulled, `make up` builds it from source. A tag `vX.Y.Z` of this repository starts the **Release images** workflow, which builds the three images from the same tag of each repository. Your gateway admin key is in `gateway/keys/admin.env`:
 
 ```bash
 KEY=$(sed -n 's/^LLM_API_KEY=//p' gateway/keys/admin.env)
