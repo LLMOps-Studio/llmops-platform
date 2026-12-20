@@ -8,7 +8,7 @@
 #   scripts/e2e.sh up         new test stack with the demo data; it stays
 #                             (make e2e-up)
 #   scripts/e2e.sh spec NAME  one step on the test stack (make e2e-spec
-#                             SPEC=NAME): demo, acceptance, stage2,
+#                             SPEC=NAME): demo, acceptance, stage2, stage3,
 #                             screenshots, clips or benchmark. Run demo
 #                             first: the other specs read its gates.
 #   scripts/e2e.sh down       remove the test stack (make e2e-down)
@@ -32,9 +32,13 @@
 #                    model takes these requests off the daily limit of
 #                    E2E_MODEL. Set it at "up".
 #   E2E_SPEC_MODELS  model of some specs, for example
-#                    "stage3=groq-gpt-oss-120b,stage4=groq-gpt-oss-120b".
-#                    Only for specs that do not read the demo gates of
-#                    E2E_MODEL: demo, acceptance and stage2 use E2E_MODEL.
+#                    "stage2=groq-qwen3.8-27b,stage3=groq-gpt-oss-20b".
+#                    Another model for each spec spreads the requests over
+#                    the daily limits of the models. demo and acceptance
+#                    use E2E_MODEL: M10 reads the demo gates of that model.
+#   E2E_GATE_ROWS    items of the small set that the gates of the specs
+#                    read (e2e/GateRows.ts). Groq mode: default 10; else
+#                    none, so the gates read the full suites.
 #   E2E_UI_DIR       llmops-studio-ui folder with the specs
 #                    (default ../llmops-studio-ui)
 #   E2E_SCREENSHOTS  1: also write the README screenshots to docs/images
@@ -90,6 +94,12 @@ case "$MODEL" in
     export COMPOSE_FILE="docker-compose.yml:docker-compose.groq.yml"
     export COMPOSE_PROFILES="lab-prompt,lab-schema,lab-review,lab-memory,lab-rag,mlflow,monitoring"
     export GROQ_MODEL="${E2E_JUDGE_MODEL:-$MODEL}"
+    # The free plan gives 100 requests a day for each model, and a chat gate
+    # of the full suite sends 80 (160 with a baseline). The specs give their
+    # gates a small set of E2E_GATE_ROWS items (e2e/GateRows.ts). These gates
+    # end with NOT_ENOUGH_DATA, so the verdict checks need the local model.
+    export E2E_GATE_ROWS="${E2E_GATE_ROWS:-10}"
+    real=0
     ;;
 esac
 
@@ -140,7 +150,8 @@ up() {
   # The Python services share one image. Build it with one service first:
   # parallel builds of a new image name fail with "already exists".
   REPO_HEADS="$(sh scripts/repo_heads.sh)"
-  export REPO_HEADS
+  STUDIO_HEAD="$(sh scripts/repo_heads.sh studio)"
+  export REPO_HEADS STUDIO_HEAD
   docker compose build studio-core
   docker compose build
   echo "studio: ${STUDIO_REF:-main}, ui: ${STUDIO_UI_REF:-main}, gateway: ${GATEWAY_REF:-main}, others: ${REPO_REFS:-${GIT_REF:-main}}"
@@ -183,7 +194,7 @@ spec() {
     return
   fi
   if [ ! -f "$UI_DIR/e2e/$name.spec.ts" ]; then
-    echo "No spec $name: use demo, acceptance, stage2, screenshots, clips or benchmark." >&2
+    echo "No spec $name: use demo, acceptance, stage2, stage3, screenshots, clips or benchmark." >&2
     exit 2
   fi
   spec_model="$(spec_model "$name")"
@@ -218,7 +229,7 @@ case "$MODE" in
     echo "The test stack runs: http://localhost:5173. Next: make e2e-spec SPEC=demo"
     ;;
   spec)
-    [ $# -gt 0 ] || { echo "Give a spec: demo, acceptance, stage2, screenshots, clips or benchmark." >&2; exit 2; }
+    [ $# -gt 0 ] || { echo "Give a spec: demo, acceptance, stage2, stage3, screenshots, clips or benchmark." >&2; exit 2; }
     curl -fsS -o /dev/null http://localhost:8000/health || { echo "No test stack runs: make e2e-up first." >&2; exit 2; }
     for name in "$@"; do spec "$name"; done
     report
@@ -230,8 +241,9 @@ case "$MODE" in
     trap 'status=$?; [ "$status" -eq 0 ] || save_logs' EXIT
     up
     trap - EXIT
-    # The order matters: acceptance (M10) and stage2 (N6) read the demo gates.
-    for name in demo acceptance stage2; do spec "$name"; done
+    # The order matters: acceptance (M10), stage2 (N6) and stage3 (S5) read
+    # the demo gates.
+    for name in demo acceptance stage2 stage3; do spec "$name"; done
     [ "${E2E_SCREENSHOTS:-0}" = "1" ] && spec screenshots
     [ "${E2E_CLIPS:-0}" = "1" ] && spec clips
     [ "${E2E_BENCHMARK:-0}" = "1" ] && spec benchmark

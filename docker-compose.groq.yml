@@ -4,6 +4,10 @@
 #   docker compose -f docker-compose.yml -f docker-compose.groq.yml up -d
 #
 # - The gateway allows egress to the allowlist (api.groq.com) only.
+# - The Ollama service does not run, and the DNS lookup of a service that
+#   does not run takes about 3.5 s. The Ollama URL of the gateway is a
+#   closed local port, so the model list fails at once and holds only the
+#   aliases (the Groq models and mock).
 # - OLLAMA_DEFAULT_MODEL is the model when a call names none, for example
 #   the LLM judge of the RAG and Prompt labs. It must be a Groq alias of
 #   gateway/gateway.yaml, because the local Ollama does not run.
@@ -15,6 +19,7 @@ services:
   gateway:
     environment:
       EGRESS_MODE: allowlist
+      OLLAMA_BASE_URL: http://127.0.0.1:11434
   studio-core:
     environment: *groq-default-model
   studio-worker:

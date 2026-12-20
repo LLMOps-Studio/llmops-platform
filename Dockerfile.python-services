@@ -71,10 +71,12 @@ RUN set -eu; \
 RUN mkdir -p /tmp/llmops-studio/suites /tmp/llmops-studio/datasets
 # studio-core with its own dependencies (SQLAlchemy, Alembic, Celery, ...).
 # It calls the labs over HTTP and does not import them.
-# The head commit of STUDIO_REF: a new commit on the branch makes a new
-# layer here, so the clone below does not come from the build cache.
-ADD https://api.github.com/repos/${GIT_ORG}/llmops-studio/commits/${STUDIO_REF} /tmp/studio-head.json
-RUN if [ "${INCLUDE_STUDIO}" = "true" ]; then \
+# The head commit of STUDIO_REF (scripts/repo_heads.sh studio): a new commit
+# on the branch makes a new layer here, so the clone below does not come
+# from the build cache. git ls-remote has no rate limit, as the GitHub API has.
+ARG STUDIO_HEAD=""
+RUN echo "${STUDIO_HEAD}" > /tmp/studio-head && \
+    if [ "${INCLUDE_STUDIO}" = "true" ]; then \
       rm -rf /tmp/llmops-studio && \
       git clone -b ${STUDIO_REF} https://github.com/${GIT_ORG}/llmops-studio.git /tmp/llmops-studio && \
       cd /tmp/llmops-studio && \
@@ -98,6 +100,10 @@ ENV ANONYMIZED_TELEMETRY=false \
     POSTHOG_DISABLED=1 \
     DO_NOT_TRACK=1 \
     MLFLOW_DISABLE_TELEMETRY=true
+# The default embedding model of ChromaDB (all-MiniLM-L6-v2, ONNX) goes
+# into the image. Without it, rag-lab and memory-lab download it from S3 at
+# the first call, which fails on a stack without internet access.
+RUN python -c "from chromadb.utils.embedding_functions import ONNXMiniLM_L6_V2; ONNXMiniLM_L6_V2()(['warm up'])"
 RUN chmod +x /entrypoint.sh
 EXPOSE 8000
 ENTRYPOINT ["/entrypoint.sh"]

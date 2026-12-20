@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0 (Stage 3: teams, projects and project roles)
+
+### Added
+- `scripts/e2e.sh spec stage3` (`make e2e-spec SPEC=stage3`): the team scenarios S3, S5, S8, S11, S12, S17, S19 and S20. `make e2e` runs it after stage2.
+- `scripts/e2e.sh` runs one spec at a time (`up`, `spec NAME...`, `down`) and can use Groq (`E2E_MODEL=groq-...`). The free Groq plan has 100 requests a day for each model; a full real-model run is larger.
+- Demo data: the Knowledge team, four more projects and the personas.
+
+### Changed
+- README: close the lab ports in production; studio-core checks the lab calls.
+
 ## 0.2.0 (Stage 2: one person, more projects and agents)
 
 ### Added
