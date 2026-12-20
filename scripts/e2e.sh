@@ -33,9 +33,13 @@
 #                    model takes these requests off the daily limit of
 #                    E2E_MODEL. Set it at "up".
 #   E2E_SPEC_MODELS  model of some specs, for example
-#                    "stage3=groq-gpt-oss-120b,stage4=groq-gpt-oss-120b".
-#                    Only for specs that do not read the demo gates of
-#                    E2E_MODEL: demo, acceptance and stage2 use E2E_MODEL.
+#                    "stage2=groq-qwen3.8-27b,stage3=groq-gpt-oss-20b".
+#                    Another model for each spec spreads the requests over
+#                    the daily limits of the models. demo and acceptance
+#                    use E2E_MODEL: M10 reads the demo gates of that model.
+#   E2E_GATE_ROWS    items of the small set that the gates of the specs
+#                    read (e2e/GateRows.ts). Groq mode: default 10; else
+#                    none, so the gates read the full suites.
 #   E2E_UI_DIR       llmops-studio-ui folder with the specs
 #                    (default ../llmops-studio-ui)
 #   E2E_SCREENSHOTS  1: also write the README screenshots to docs/images
@@ -91,6 +95,12 @@ case "$MODEL" in
     export COMPOSE_FILE="docker-compose.yml:docker-compose.groq.yml"
     export COMPOSE_PROFILES="lab-prompt,lab-schema,lab-review,lab-memory,lab-rag,mlflow,monitoring"
     export GROQ_MODEL="${E2E_JUDGE_MODEL:-$MODEL}"
+    # The free plan gives 100 requests a day for each model, and a chat gate
+    # of the full suite sends 80 (160 with a baseline). The specs give their
+    # gates a small set of E2E_GATE_ROWS items (e2e/GateRows.ts). These gates
+    # end with NOT_ENOUGH_DATA, so the verdict checks need the local model.
+    export E2E_GATE_ROWS="${E2E_GATE_ROWS:-10}"
+    real=0
     ;;
 esac
 

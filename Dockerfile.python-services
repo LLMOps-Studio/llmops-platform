@@ -98,6 +98,10 @@ ENV ANONYMIZED_TELEMETRY=false \
     POSTHOG_DISABLED=1 \
     DO_NOT_TRACK=1 \
     MLFLOW_DISABLE_TELEMETRY=true
+# The default embedding model of ChromaDB (all-MiniLM-L6-v2, ONNX) goes
+# into the image. Without it, rag-lab and memory-lab download it from S3 at
+# the first call, which fails on a stack without internet access.
+RUN python -c "from chromadb.utils.embedding_functions import ONNXMiniLM_L6_V2; ONNXMiniLM_L6_V2()(['warm up'])"
 RUN chmod +x /entrypoint.sh
 EXPOSE 8000
 ENTRYPOINT ["/entrypoint.sh"]
