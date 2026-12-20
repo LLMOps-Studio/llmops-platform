@@ -7,6 +7,8 @@
 
 ---
 
+> Read [docs/limits.md](docs/limits.md) before you use the platform for a decision: what v1 does not do, and what its numbers do not show.
+
 ## Recent Updates
 
 - **2026-12: fleet (Stage 4).** studio-core starts runs from a queue. `STUDIO_MAX_RUNNING` (default 4) sets the runs of the whole stack at one time, and `STUDIO_MAX_RUNNING_PER_PROJECT` (default 2) sets the runs of one project. The admin can set a daily limit of model requests and tokens for each project. Each night studio-core checks the production versions again, and runs a gate only when an input changed. `make demo FLEET=100` also loads 100 agents with a gate each, on the mock model.
@@ -208,11 +210,11 @@ STUDIO_PASSWORD=<admin password> python3 scripts/benchmark.py gate --model llama
 - **Latency that the gateway adds:** n calls to the mock model. For each call, the time that the client measures minus the time with the provider (header `X-Upstream-Seconds`). It includes the key check, the rate limit, the queue and the HTTP hops, but not the model.
 - **Gate duration:** one gate of the `chat` suite (40 items) for a new version of the agent `bench-<model>` in team `support`. It needs the demo data (`make demo`).
 
-Results are given with n, as p50 and p95. They depend on the machine: the numbers below are for one machine and are not a promise.
+Results are given with n, as p50 and p95. A control-plane number is the time that the platform adds (mock model); an inference number is the time of a real model on one machine ([docs/limits.md](docs/limits.md#two-kinds-of-numbers)). They depend on the machine: the numbers below are for one machine and are not a promise.
 
-| Measurement | n | p50 | p95 | Machine |
-|---|---|---|---|---|
-| Latency that the gateway adds (mock model) | 200 | 3.0 ms | 3.9 ms | WSL2, Docker Desktop: 8 CPUs, 7.7 GB RAM; 2026-12-15 |
+| Measurement | Kind | n | p50 | p95 | Machine |
+|---|---|---|---|---|---|
+| Latency that the gateway adds (mock model) | control plane | 200 | 3.0 ms | 3.9 ms | WSL2, Docker Desktop: 8 CPUs, 7.7 GB RAM; 2026-12-15 |
 
 ## Build Architecture: One Shared Python Image
 
