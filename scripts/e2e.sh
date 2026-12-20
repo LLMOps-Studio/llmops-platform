@@ -151,7 +151,8 @@ up() {
   # The Python services share one image. Build it with one service first:
   # parallel builds of a new image name fail with "already exists".
   REPO_HEADS="$(sh scripts/repo_heads.sh)"
-  export REPO_HEADS
+  STUDIO_HEAD="$(sh scripts/repo_heads.sh studio)"
+  export REPO_HEADS STUDIO_HEAD
   docker compose build studio-core
   docker compose build
   echo "studio: ${STUDIO_REF:-main}, ui: ${STUDIO_UI_REF:-main}, gateway: ${GATEWAY_REF:-main}, others: ${REPO_REFS:-${GIT_REF:-main}}"

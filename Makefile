@@ -41,7 +41,7 @@ studio-db: keys
 # REPO_REFS select branches; a new commit on any of them is built, not
 # taken from the build cache.
 build:
-	REPO_HEADS=$$(sh scripts/repo_heads.sh) COMPOSE_PROFILES=$(PROFILES_FULL) docker compose build
+	REPO_HEADS=$$(sh scripts/repo_heads.sh) STUDIO_HEAD=$$(sh scripts/repo_heads.sh studio) COMPOSE_PROFILES=$(PROFILES_FULL) docker compose build
 
 # Choose the profiles for this computer (shows RAM and GPU) and write
 # COMPOSE_PROFILES to .env. Other lines of .env do not change.
