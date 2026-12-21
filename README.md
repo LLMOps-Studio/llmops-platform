@@ -312,7 +312,7 @@ Not planned: live monitoring of production traffic, single sign-on, a Kubernetes
 
 ## License
 
-Evenbeam is MIT-licensed: evenbeam-platform, evenbeam, evenbeam-ui, evenbeam-gateway, evenbeam-sdk and the labs.
+Evenbeam is licensed under the Apache License 2.0. Versions released before 2026-12-21 were published under the MIT License. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
 The stack also runs software and models with their own licenses. Read them before you use the stack in a company.
 
