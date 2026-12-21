@@ -1,8 +1,8 @@
 # =============================================================================
-# LLMOps Platform - Shared Python Service Image
+# Evenbeam platform - Shared Python Service Image
 # =============================================================================
 
-ARG GIT_ORG=LLMOps-Studio
+ARG GIT_ORG=evenbeam
 ARG GIT_REF=main
 # studio-core can build from another branch, e.g. the branch of a pull
 # request, while the other repositories stay on GIT_REF.
@@ -11,7 +11,7 @@ ARG STUDIO_REF=main
 # scripts/repo_ref.sh).
 ARG REPO_REFS=""
 # "repository@commit,..." from scripts/repo_heads.sh (make build). A new
-# commit changes it and so rebuilds llmops-common and the labs.
+# commit changes it and so rebuilds evenbeam-sdk and the labs.
 ARG REPO_HEADS=""
 ARG INCLUDE_LABS="rag,promptops,schema,review,memory"
 ARG INCLUDE_STUDIO="true"
@@ -32,16 +32,16 @@ ARG INCLUDE_STUDIO
 WORKDIR /build
 COPY --chmod=0755 scripts/repo_ref.sh /usr/local/bin/repo-ref
 
-# 1. Install llmops-common
+# 1. Install evenbeam-sdk
 RUN echo "${REPO_HEADS}" > /tmp/repo-heads && \
-    git clone -b "$(repo-ref llmops-common)" https://github.com/${GIT_ORG}/llmops-common.git /tmp/llmops-common && \
-    cd /tmp/llmops-common && \
+    git clone -b "$(repo-ref evenbeam-sdk)" https://github.com/${GIT_ORG}/evenbeam-sdk.git /tmp/evenbeam-sdk && \
+    cd /tmp/evenbeam-sdk && \
     if [ -f "pyproject.toml" ]; then \
         pip install --no-cache-dir --default-timeout=1000 --user .; \
-    elif [ -d "llmops-common" ] && [ -f "llmops-common/pyproject.toml" ]; then \
-        pip install --no-cache-dir --default-timeout=1000 --user ./llmops-common; \
+    elif [ -d "evenbeam-sdk" ] && [ -f "evenbeam-sdk/pyproject.toml" ]; then \
+        pip install --no-cache-dir --default-timeout=1000 --user ./evenbeam-sdk; \
     else \
-        echo "Error: pyproject.toml not found!" && ls -R /tmp/llmops-common && exit 1; \
+        echo "Error: pyproject.toml not found!" && ls -R /tmp/evenbeam-sdk && exit 1; \
     fi
 
 # 2. Install Labs
@@ -49,11 +49,11 @@ RUN set -eu; \
     IFS=','; \
     for lab in ${INCLUDE_LABS}; do \
       case "$lab" in \
-        rag) repo="rag-benchmark-lab"; dir="rag-benchmark-lab" ;; \
-        promptops) repo="promptops-lab"; dir="promptops-lab" ;; \
-        schema) repo="schema-lab"; dir="schema-lab" ;; \
-        review) repo="review-lab"; dir="review-lab" ;; \
-        memory) repo="memory-lab"; dir="memory-lab" ;; \
+        rag) repo="evenbeam-rag"; dir="evenbeam-rag" ;; \
+        promptops) repo="evenbeam-prompts"; dir="evenbeam-prompts" ;; \
+        schema) repo="evenbeam-schema"; dir="evenbeam-schema" ;; \
+        review) repo="evenbeam-review"; dir="evenbeam-review" ;; \
+        memory) repo="evenbeam-memory"; dir="evenbeam-memory" ;; \
         *) continue ;; \
       esac; \
       git clone -b "$(repo-ref ${repo})" https://github.com/${GIT_ORG}/${repo}.git /tmp/${repo} && \
@@ -68,7 +68,7 @@ RUN set -eu; \
     done
 
 # The final stage copies suites/ and datasets/, also without studio-core.
-RUN mkdir -p /tmp/llmops-studio/suites /tmp/llmops-studio/datasets
+RUN mkdir -p /tmp/evenbeam/suites /tmp/evenbeam/datasets
 # studio-core with its own dependencies (SQLAlchemy, Alembic, Celery, ...).
 # It calls the labs over HTTP and does not import them.
 # The head commit of STUDIO_REF (scripts/repo_heads.sh studio): a new commit
@@ -77,9 +77,9 @@ RUN mkdir -p /tmp/llmops-studio/suites /tmp/llmops-studio/datasets
 ARG STUDIO_HEAD=""
 RUN echo "${STUDIO_HEAD}" > /tmp/studio-head && \
     if [ "${INCLUDE_STUDIO}" = "true" ]; then \
-      rm -rf /tmp/llmops-studio && \
-      git clone -b ${STUDIO_REF} https://github.com/${GIT_ORG}/llmops-studio.git /tmp/llmops-studio && \
-      cd /tmp/llmops-studio && \
+      rm -rf /tmp/evenbeam && \
+      git clone -b ${STUDIO_REF} https://github.com/${GIT_ORG}/evenbeam.git /tmp/evenbeam && \
+      cd /tmp/evenbeam && \
       pip install --no-cache-dir --default-timeout=1000 --user . && \
       mkdir -p suites datasets ; \
     fi
@@ -89,8 +89,8 @@ WORKDIR /app
 COPY --from=builder /root/.local /root/.local
 COPY entrypoint.sh /entrypoint.sh
 # Gate suites and their datasets: files, reviewed in the studio repository.
-COPY --from=builder /tmp/llmops-studio/suites /app/suites
-COPY --from=builder /tmp/llmops-studio/datasets /app/datasets
+COPY --from=builder /tmp/evenbeam/suites /app/suites
+COPY --from=builder /tmp/evenbeam/datasets /app/datasets
 ENV PATH=/root/.local/bin:$PATH
 ENV STUDIO_SUITES_DIR=/app/suites \
     STUDIO_DATASETS_DIR=/app/datasets

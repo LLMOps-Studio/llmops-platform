@@ -25,6 +25,9 @@ jobs:
       - name: Validate docker-compose.yml
         run: docker compose -f docker-compose.yml config -q
 
+      - name: Old LLMOPS_* names fall back to EVENBEAM_*
+        run: ./scripts/test_old_names.sh
+
       - name: Validate docker-compose.yml + CI override
         run: docker compose -f docker-compose.yml -f docker-compose.ci.yml config -q
 

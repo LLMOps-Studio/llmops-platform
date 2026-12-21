@@ -1,5 +1,5 @@
 # =============================================================================
-# LLMOps Platform Orchestration
+# Evenbeam platform Orchestration
 # =============================================================================
 
 .PHONY: up up-lite up-full pull configure down clean logs smoke keys egress-test studio-db demo up-groq demo-groq build e2e e2e-up e2e-spec e2e-down
@@ -25,6 +25,15 @@ space := $(empty) $(empty)
 # STACK="ollama lab-prompt" selects the profiles. Without STACK: the
 # COMPOSE_PROFILES line of .env (make configure), else all profiles.
 PROFILES = $(or $(subst $(space),$(comma),$(strip $(STACK))),$(shell sed -n 's/^COMPOSE_PROFILES=//p' .env 2>/dev/null | tail -n 1),$(PROFILES_FULL))
+# The old LLMOPS_VERSION, LLMOPS_SUBNET and LLMOPS_DYNAMIC_RANGE names still
+# work until v2.0.0: docker-compose.yml falls back to them. make gives one
+# warning when the shell or .env sets an old name.
+OLD_NAMES := $(foreach v,VERSION SUBNET DYNAMIC_RANGE,$(if $(or $(LLMOPS_$(v)),$(shell sed -n 's/^LLMOPS_$(v)=.//p' .env 2>/dev/null)),LLMOPS_$(v)))
+ifeq ($(MAKELEVEL),0)
+ifneq ($(strip $(OLD_NAMES)),)
+$(warning $(strip $(OLD_NAMES)): this name is deprecated. Use the EVENBEAM_ name. The old name stops working in v2.0.0.)
+endif
+endif
 # The same profiles without the local Ollama (Groq mode)
 PROFILES_GROQ = $(or $(subst $(space),$(comma),$(strip $(filter-out ollama,$(subst $(comma),$(space),$(PROFILES))))),core)
 
@@ -39,7 +48,7 @@ studio-db: keys
 	docker compose up -d postgres
 	docker compose exec -T postgres sh /docker-entrypoint-initdb.d/10-studio.sh
 
-# Pull the release images from GHCR (LLMOPS_VERSION, default latest).
+# Pull the release images from GHCR (EVENBEAM_VERSION, default latest).
 # `make up` pulls first too; PULL=0 keeps the images that `make build` made.
 pull:
 	COMPOSE_PROFILES=$(PROFILES_FULL) docker compose pull --ignore-pull-failures
@@ -72,7 +81,7 @@ up-full: keys
 demo:
 	docker compose exec -T ollama ollama pull $(DEMO_MODEL)
 	./scripts/wait_for.sh http://localhost:8000/health 300
-	docker compose exec -T -e STUDIO_DEMO_FLEET=$(FLEET) studio-core python -m llmops_studio.demo
+	docker compose exec -T -e STUDIO_DEMO_FLEET=$(FLEET) studio-core python -m evenbeam.demo
 	@echo "Demo users: lena (lead) and vic (viewer). Password: STUDIO_DEMO_PASSWORD, default demo-password-1."
 
 # Start the stack for a Groq model: remote calls go to api.groq.com only,
@@ -86,7 +95,7 @@ up-groq: keys
 # The demo data with the Groq model (no model download)
 demo-groq:
 	./scripts/wait_for.sh http://localhost:8000/health 300
-	docker compose exec -T -e STUDIO_DEMO_MODEL=$(GROQ_MODEL) -e STUDIO_DEMO_FLEET=$(FLEET) studio-core python -m llmops_studio.demo
+	docker compose exec -T -e STUDIO_DEMO_MODEL=$(GROQ_MODEL) -e STUDIO_DEMO_FLEET=$(FLEET) studio-core python -m evenbeam.demo
 	@echo "Demo versions use $(GROQ_MODEL). E2E: E2E_MODEL=$(GROQ_MODEL)"
 
 # Stop and remove all containers

@@ -1,6 +1,6 @@
-# Limits of LLMOps Studio v1
+# Limits of Evenbeam v1
 
-This page tells what LLMOps Studio v1 does not do, and what its numbers do not show. Read it before you use the platform for a decision.
+This page tells what Evenbeam v1 does not do, and what its numbers do not show. Read it before you use the platform for a decision.
 
 ## Product limits
 

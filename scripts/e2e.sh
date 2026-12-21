@@ -15,13 +15,13 @@
 #   scripts/e2e.sh down       remove the test stack (make e2e-down)
 #
 # The test stack is a compose project of its own (E2E_PROJECT) with its own
-# volumes and image names. The volumes of your stack (llmops-platform_*)
+# volumes and image names. The volumes of your stack (evenbeam_*)
 # are not changed: the models are copied from your Ollama volume, so the
 # test does not download them again. Your stack must be stopped first
 # (make down), because both stacks use the same container names and ports.
 #
 # Settings:
-#   E2E_PROJECT      compose project of the test stack (default llmops-e2e)
+#   E2E_PROJECT      compose project of the test stack (default evenbeam-e2e)
 #   E2E_MODEL        model of the demo versions and the specs
 #                    (default llama3.2:3b; "mock": the gateway's mock model;
 #                    groq-<name>: a Groq model, no local Ollama; needs
@@ -40,8 +40,8 @@
 #   E2E_GATE_ROWS    items of the small set that the gates of the specs
 #                    read (e2e/GateRows.ts). Groq mode: default 10; else
 #                    none, so the gates read the full suites.
-#   E2E_UI_DIR       llmops-studio-ui folder with the specs
-#                    (default ../llmops-studio-ui)
+#   E2E_UI_DIR       evenbeam-ui folder with the specs
+#                    (default ../evenbeam-ui)
 #   E2E_SCREENSHOTS  1: also write the README screenshots to docs/images
 #   E2E_CLIPS        1: also record the promo clips (e2e/clips.spec.ts;
 #                    WebM files in ../media/clips)
@@ -51,7 +51,7 @@
 #                    machine is slow)
 #   E2E_KEEP         1: keep the test stack after the run, to look at it
 #   E2E_OLLAMA_FROM  volume to copy the models from
-#                    (default llmops-platform_ollama_data, when it exists)
+#                    (default evenbeam_ollama_data, when it exists)
 #   E2E_OUT          folder for the logs (default e2e-results)
 #   STUDIO_REF, STUDIO_UI_REF, GATEWAY_REF, REPO_REFS, GIT_REF: the
 #   branches to build (see README, "Test a pull request").
@@ -62,15 +62,15 @@ set -eu
 
 MODE="${1:-all}"
 [ $# -gt 0 ] && shift
-PROJECT="${E2E_PROJECT:-llmops-e2e}"
+PROJECT="${E2E_PROJECT:-evenbeam-e2e}"
 MODEL="${E2E_MODEL:-llama3.2:3b}"
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
-UI_DIR="$(cd "${E2E_UI_DIR:-$HERE/../llmops-studio-ui}" && pwd)"
+UI_DIR="$(cd "${E2E_UI_DIR:-$HERE/../evenbeam-ui}" && pwd)"
 OUT="${E2E_OUT:-$HERE/e2e-results}"
 PROFILES="ollama,lab-prompt,lab-schema,lab-review,lab-memory,lab-rag,mlflow,monitoring"
 
-if [ "$PROJECT" = "llmops-platform" ]; then
-  echo "E2E_PROJECT must not be llmops-platform: the test removes its volumes." >&2
+if [ "$PROJECT" = "evenbeam-platform" ]; then
+  echo "E2E_PROJECT must not be evenbeam-platform: the test removes its volumes." >&2
   exit 2
 fi
 
@@ -110,11 +110,11 @@ step() {
   echo "=== $1"
 }
 
-# The containers have fixed names (llmops-platform_*) in every project:
+# The containers have fixed names (evenbeam_*) in every project:
 # only a stack of another project blocks the test stack.
 check_free() {
-  if docker ps --filter name=llmops-platform_ --format '{{.Label "com.docker.compose.project"}}' | grep -qvx "$PROJECT"; then
-    echo "Another stack runs (containers llmops-platform_*). Stop it first: make down." >&2
+  if docker ps --filter name=evenbeam_ --format '{{.Label "com.docker.compose.project"}}' | grep -qvx "$PROJECT"; then
+    echo "Another stack runs (containers evenbeam_*). Stop it first: make down." >&2
     exit 2
   fi
 }
@@ -141,7 +141,7 @@ up() {
   python3 scripts/gateway_keys.py
   python3 scripts/stack_secrets.py
 
-  source_volume="${E2E_OLLAMA_FROM:-llmops-platform_ollama_data}"
+  source_volume="${E2E_OLLAMA_FROM:-evenbeam_ollama_data}"
   if [ "$MODEL" != "mock" ] && [ "$GROQ" = "0" ] && docker volume inspect "$source_volume" >/dev/null 2>&1; then
     step "copy the models from $source_volume (read only)"
     docker volume create "${PROJECT}_ollama_data" >/dev/null
@@ -167,7 +167,7 @@ up() {
   if [ "$MODEL" != "mock" ] && [ "$GROQ" = "0" ]; then
     docker compose exec -T ollama ollama pull "$MODEL"
   fi
-  docker compose exec -T -e STUDIO_DEMO_MODEL="$MODEL" studio-core python -m llmops_studio.demo
+  docker compose exec -T -e STUDIO_DEMO_MODEL="$MODEL" studio-core python -m evenbeam.demo
 }
 
 admin_password() {

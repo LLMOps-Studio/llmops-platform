@@ -1,6 +1,17 @@
-# 🧱 LLMOps Platform
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/evenbeam/evenbeam/main/docs/brand/evenbeam-logo-dark.svg">
+    <img alt="Evenbeam" src="https://raw.githubusercontent.com/evenbeam/evenbeam/main/docs/brand/evenbeam-logo.svg" height="72">
+  </picture>
+</p>
 
-**The single shared infrastructure layer for the entire LLMOps Labs ecosystem.**
+# evenbeam-platform
+
+> Part of **[Evenbeam](https://github.com/evenbeam/evenbeam)**: open-source platform to build, evaluate and safely ship LLM agents.
+
+_Formerly llmops-platform._
+
+**The single shared infrastructure layer for the entire Evenbeam labs ecosystem.**
 
 ![Status](https://img.shields.io/badge/Status-Active-brightgreen)
 ![Infra](https://img.shields.io/badge/Infra-Docker_Compose-2496ED?logo=docker&logoColor=white)
@@ -15,20 +26,20 @@
 - **2026-12: fleet (Stage 4).** studio-core starts runs from a queue. `STUDIO_MAX_RUNNING` (default 4) sets the runs of the whole stack at one time, and `STUDIO_MAX_RUNNING_PER_PROJECT` (default 2) sets the runs of one project. The admin can set a daily limit of model requests and tokens for each project. Each night studio-core checks the production versions again, and runs a gate only when an input changed. `make demo FLEET=100` also loads 100 agents with a gate each, on the mock model.
 - **2026-12: teams (Stage 3).** Each team project has its members and project roles (viewer, reviewer, engineer, lead). The admin sets the projects that can use each provider. The lab pages call the labs through studio-core, which checks the role and the provider. `make demo` also loads a second team (Knowledge), four more projects and the personas of the team scenarios.
 - **2026-12: demo.** `make demo` pulls llama3.2:3b and loads sample data: a team, a lead, a viewer and an agent with a weak (v1) and a good (v2) version. [docs/demo.md](docs/demo.md) is a 15-minute script of the full product. `REPO_REFS` builds any repository from a branch. promptops-lab and memory-lab keep their data in volumes.
-- **All LLM calls go through [llmops-gateway](https://github.com/LLMOps-Studio/llmops-gateway).** Every lab and studio-core has its own API key (`make keys`), so p50/p95 latency, tokens and 429s are visible per service in Prometheus. `EGRESS_MODE=local-only` (default) blocks remote providers. `make egress-test` runs the stack on a network without internet access and checks that every service still operates.
+- **All LLM calls go through [evenbeam-gateway](https://github.com/evenbeam/evenbeam-gateway).** Every lab and studio-core has its own API key (`make keys`), so p50/p95 latency, tokens and 429s are visible per service in Prometheus. `EGRESS_MODE=local-only` (default) blocks remote providers. `make egress-test` runs the stack on a network without internet access and checks that every service still operates.
 - Telemetry is off in every image: Python libraries, MLflow and Grafana send no usage data.
 - GPU passthrough (`deploy.resources.reservations.devices`) added to the Ollama service; ChromaDB's port standardized to `8000` across the whole ecosystem.
 - Postgres (MLflow backend), Prometheus and Grafana start with the rest of the stack; Grafana listens on host port `3001` so it does not collide with the Vite dev server on `3000`.
-- `studio-core` + `studio-ui` (LLMOps Studio, the DAG-based evaluation engine and its React frontend) are now first-class services in this compose file, alongside the five independent labs.
+- `studio-core` + `studio-ui` (Evenbeam, the DAG-based evaluation engine and its React frontend) are now first-class services in this compose file, alongside the five independent labs.
 - Fixed a set of Docker build issues that previously made `docker compose up` fail or hang: broken sibling-package dependency resolution, wrong `uvicorn` entrypoints, host/container port mismatches, and a missing `.dockerignore` on the UI (was shipping a 300MB `node_modules` into every build context).
 - **Removed micromamba/conda-forge entirely** from all six Python services. Every lab's `environment.yml` was installing a full conda-forge `numpy/pandas/scipy/pyarrow/faiss-cpu` stack (~2-2.5GB of BLAS/LAPACK-heavy packages) that was either completely unused (`scipy`, `faiss-cpu` — zero imports anywhere in the codebase) or a redundant duplicate of packages already correctly declared as pip dependencies in `pyproject.toml`. Every service now builds on plain `python:3.11-slim` + `pip install .`, cutting per-image size roughly in half and removing the slow conda solver step from every build.
-- **Collapsed six per-service images into one shared `llmops-platform-python` image.** Building `studio-core`, `rag-lab`, `promptops-lab`, `schema-lab`, `review-lab`, and `memory-lab` as six independent Docker builds meant re-resolving and re-downloading the same heavy stack (`chromadb`, `mlflow`, `langchain`, `langgraph`) six times — ~3GB per image, none of it shared. `Dockerfile.python-services` now installs `llmops-common` + every lab + `llmops-studio` into one image via `pip install git+https://...` (no monorepo `COPY`, no local build context dependency at all), and docker-compose runs all six containers off that single built image, each started with a different `APP_MODULE` env var via `entrypoint.sh`. `studio-ui` remains its own separate image, unchanged. See [Build Architecture](#build-architecture-one-shared-python-image) below.
+- **Collapsed six per-service images into one shared `evenbeam-python` image.** Building `studio-core`, `rag-lab`, `promptops-lab`, `schema-lab`, `review-lab`, and `memory-lab` as six independent Docker builds meant re-resolving and re-downloading the same heavy stack (`chromadb`, `mlflow`, `langchain`, `langgraph`) six times — ~3GB per image, none of it shared. `Dockerfile.python-services` now installs `evenbeam-sdk` + every lab + `evenbeam` into one image via `pip install git+https://...` (no monorepo `COPY`, no local build context dependency at all), and docker-compose runs all six containers off that single built image, each started with a different `APP_MODULE` env var via `entrypoint.sh`. `studio-ui` remains its own separate image, unchanged. See [Build Architecture](#build-architecture-one-shared-python-image) below.
 
 ---
 
 ## Why this repo exists
 
-If every laboratory in the LLMOps Labs series (RAG Benchmark, PromptOps, Schema, Review, Memory) spun up its own Ollama/Chroma/MLflow instance, running them on a single machine (in this project's case: a 4GB-VRAM GPU + 16GB RAM) would hit two unavoidable problems:
+If every laboratory in the Evenbeam labs series (RAG Benchmark, PromptOps, Schema, Review, Memory) spun up its own Ollama/Chroma/MLflow instance, running them on a single machine (in this project's case: a 4GB-VRAM GPU + 16GB RAM) would hit two unavoidable problems:
 
 1. **VRAM contention** — two Ollama containers can't share 4GB of VRAM at once.
 2. **Port/config drift** — if every lab writes its own `docker-compose.yml`, inconsistencies creep in (this project's Chroma was at one point mapped to two different ports in two different labs).
@@ -41,7 +52,7 @@ This repo removes that problem with a **single composition**: every lab and the 
 
 ```mermaid
 flowchart TB
-    subgraph Platform["🧱 llmops-platform (this repo)"]
+    subgraph Platform["🧱 evenbeam-platform (this repo)"]
         direction TB
         Ollama["🦙 Ollama<br/>:11435→11434<br/>LLM inference"]
         Chroma["🗂️ ChromaDB<br/>:8088→8000<br/>Vector store"]
@@ -53,7 +64,7 @@ flowchart TB
         end
     end
 
-    subgraph Studio["LLMOps Studio"]
+    subgraph Studio["Evenbeam"]
         Core["⚙️ studio-core :8000<br/>DAG execution engine"]
         UI["🖥️ studio-ui :5173<br/>React Flow canvas"]
         UI --> Core
@@ -73,7 +84,7 @@ flowchart TB
     Core -->|"HTTP"| Review
     Core -->|"HTTP"| Memory
 
-    RAG -->|"OllamaClient / ChromaClient / MLflowLogger<br/>(via llmops-common)"| Ollama
+    RAG -->|"OllamaClient / ChromaClient / MLflowLogger<br/>(via evenbeam-sdk)"| Ollama
     RAG --> Chroma
     RAG --> MLflow
     Prompt --> Ollama
@@ -147,8 +158,8 @@ The lab ports (`8002` to `8006`) are open for development. A direct call to a la
 ## Quick Start
 
 ```bash
-git clone https://github.com/LLMOps-Studio/llmops-platform.git
-cd llmops-platform
+git clone https://github.com/evenbeam/evenbeam-platform.git
+cd evenbeam-platform
 cp .env.example .env
 make up            # keys, then the release images from GHCR, then the stack
 ```
@@ -157,7 +168,7 @@ make up            # keys, then the release images from GHCR, then the stack
 
 | Images | Command |
 |---|---|
-| Release images from GHCR (`ghcr.io/llmops-studio/llmops-python`, `llmops-gateway`, `llmops-studio-ui`) | `make up`. `LLMOPS_VERSION=v1.0.0` selects a version; the default is `latest`. |
+| Release images from GHCR (`ghcr.io/evenbeam/evenbeam-python`, `evenbeam-gateway`, `evenbeam-ui`) | `make up`. `EVENBEAM_VERSION=v1.0.0` selects a version; the default is `latest`. |
 | Build from source (a branch, your changes) | `make build`, then `make up PULL=0`. `STUDIO_REF`, `STUDIO_UI_REF`, `GATEWAY_REF` and `REPO_REFS` select the branches. |
 
 For a first gate in 10 minutes, follow [docs/quickstart.md](docs/quickstart.md).
@@ -196,7 +207,7 @@ make demo
 
 `make smoke` signs in as the studio admin and runs a release gate on the mock model. The gate goes through studio-core, Postgres, Valkey, the Celery worker and the gateway.
 
-This single command brings up Ollama, ChromaDB, MLflow, Studio Core + UI, and all five labs. The first build pulls and installs `llmops-common` + every lab + `llmops-studio` from GitHub **once**, into one shared image (`llmops-platform-python`) — `studio-core` and the five lab services all reuse it, so it's one heavy dependency resolution, not six. Subsequent builds are cached at the Docker layer level.
+This single command brings up Ollama, ChromaDB, MLflow, Studio Core + UI, and all five labs. The first build pulls and installs `evenbeam-sdk` + every lab + `evenbeam` from GitHub **once**, into one shared image (`evenbeam-python`) — `studio-core` and the five lab services all reuse it, so it's one heavy dependency resolution, not six. Subsequent builds are cached at the Docker layer level.
 
 ---
 
@@ -224,13 +235,13 @@ Results are given with n, as p50 and p95. A control-plane number is the time tha
 ```mermaid
 flowchart TB
     subgraph Build["docker compose build (once)"]
-        Common["git+https://github.com/.../llmops-common"] --> Image
+        Common["git+https://github.com/.../evenbeam-sdk"] --> Image
         Labs["rag / promptops / schema / review / memory<br/>(git+https, INCLUDE_LABS build-arg)"] --> Image
-        Studio["git+https://github.com/.../llmops-studio<br/>(--no-deps, needs labs already installed)"] --> Image
-        Image["🐳 llmops-platform-python:latest<br/>one image, one site-packages"]
+        Studio["git+https://github.com/.../evenbeam<br/>(--no-deps, needs labs already installed)"] --> Image
+        Image["🐳 evenbeam-python:latest<br/>one image, one site-packages"]
     end
 
-    Image --> C1["studio-core<br/>APP_MODULE=llmops_studio.app:app"]
+    Image --> C1["studio-core<br/>APP_MODULE=evenbeam.app:app"]
     Image --> C2["rag-lab<br/>APP_MODULE=rag_benchmark_lab.api:app"]
     Image --> C3["promptops-lab<br/>APP_MODULE=promptops_lab.api:app"]
     Image --> C4["schema-lab<br/>APP_MODULE=schema_lab.api:app"]
@@ -246,11 +257,11 @@ flowchart TB
 docker compose build --build-arg GIT_REF=main --build-arg INCLUDE_LABS="rag,schema"
 ```
 
-**Test a pull request:** `STUDIO_REF` and `STUDIO_UI_REF` select a branch of llmops-studio and of llmops-studio-ui. `REPO_REFS` selects branches of the other repositories, as `repository=branch` pairs with commas. A repository that is not in the list stays on `GIT_REF` (`main`).
+**Test a pull request:** `STUDIO_REF` and `STUDIO_UI_REF` select a branch of evenbeam and of evenbeam-ui. `REPO_REFS` selects branches of the other repositories, as `repository=branch` pairs with commas. A repository that is not in the list stays on `GIT_REF` (`main`).
 
 ```bash
 export STUDIO_REF=<studio branch> STUDIO_UI_REF=<ui branch>
-export REPO_REFS="schema-lab=<branch>,llmops-common=<branch>"
+export REPO_REFS="evenbeam-schema=<branch>,evenbeam-sdk=<branch>"
 make build
 make up
 ```
@@ -281,7 +292,7 @@ Then open `http://localhost:5173` for the Studio canvas, or hit any lab's port d
 | Need | What changes |
 |---|---|
 | Move to Kubernetes | Replace `docker-compose.yml` with `k3s` manifests — service topology stays the same |
-| Add a monitoring tool | Add a service on `llmops_net`; network topology is unaffected |
+| Add a monitoring tool | Add a service on `evenbeam_net`; network topology is unaffected |
 | Test your own fine-tuned model | `ollama create` in the stack's Ollama: see [docs/own-model.md](docs/own-model.md) |
 | Multi-GPU / remote inference | Change the `OLLAMA_HOST` env var — every lab picks up the new address automatically |
 
@@ -294,14 +305,14 @@ The order after v1.0.0. Each phase adds only the items below. After Faz LC, the 
 | Phase | Contents |
 |---|---|
 | Faz S1: upload quarantine | An uploaded PDF or binary file goes first to a read-only quarantine. A scanner container without network access (ClamAV, file kind, size, archive ratio) examines it. A clean file goes to the asset store. Audit entries `asset.quarantined`, `asset.released`, `asset.rejected`. |
-| Faz 1.5: trust in the gate | Judge validation (a small human-labelled set; a warning below an agreement limit). Golden-set quality report (categories, difficulty, duplicate rows). Hardware data in each gate (GPU, VRAM, CPU, RAM, OS, quantization, warm-up). Robustness: the same gate does not start two times, a circuit breaker in the gateway, a retry does not count quota two times. A nightly FAIL opens a GitHub issue; a gate comments on a pull request; release freeze for each project; metric trends of an agent; `llmops dataset add`; a signed record of each release (attestation). |
+| Faz 1.5: trust in the gate | Judge validation (a small human-labelled set; a warning below an agreement limit). Golden-set quality report (categories, difficulty, duplicate rows). Hardware data in each gate (GPU, VRAM, CPU, RAM, OS, quantization, warm-up). Robustness: the same gate does not start two times, a circuit breaker in the gateway, a retry does not count quota two times. A nightly FAIL opens a GitHub issue; a gate comments on a pull request; release freeze for each project; metric trends of an agent; `evenbeam dataset add`; a signed record of each release (attestation). |
 | Faz LC: Lab Creator | A template repository for your own lab (FastAPI, gateway client, `lab.yaml` manifest, Dockerfile, compose profile, tests). studio-core reads the labs and their Workflow Studio nodes from the manifests. Gates also check continuous metrics (MAE, RMSE, sMAPE, MASE). The first example is a time-series forecasting lab in its own repository. |
 
 Not planned: live monitoring of production traffic, single sign-on, a Kubernetes chart. See [docs/limits.md](docs/limits.md).
 
 ## License
 
-LLMOps Studio is MIT-licensed: llmops-platform, llmops-studio, llmops-studio-ui, llmops-gateway, llmops-common and the labs.
+Evenbeam is MIT-licensed: evenbeam-platform, evenbeam, evenbeam-ui, evenbeam-gateway, evenbeam-sdk and the labs.
 
 The stack also runs software and models with their own licenses. Read them before you use the stack in a company.
 

@@ -19,9 +19,9 @@ Use the chat template of the base model. If the template is wrong, the model ans
 The stack must run with the `ollama` profile.
 
 ```bash
-docker cp ./my-model llmops-platform_ollama:/tmp/my-model
-docker exec llmops-platform_ollama sh -c "cd /tmp/my-model && ollama create my-model -f Modelfile"
-docker exec llmops-platform_ollama ollama list
+docker cp ./my-model evenbeam_ollama:/tmp/my-model
+docker exec evenbeam_ollama sh -c "cd /tmp/my-model && ollama create my-model -f Modelfile"
+docker exec evenbeam_ollama ollama list
 ```
 
 ## 3. Use the model

@@ -7,13 +7,13 @@ on:
   workflow_dispatch:
     inputs:
       studio_ref:
-        description: Branch of llmops-studio
+        description: Branch of evenbeam
         default: main
       ui_ref:
-        description: Branch of llmops-studio-ui (also the specs)
+        description: Branch of evenbeam-ui (also the specs)
         default: main
       gateway_ref:
-        description: Branch of llmops-gateway
+        description: Branch of evenbeam-gateway
         default: main
       repo_refs:
         description: 'Branches of the other repositories: "repository=branch,..."'
@@ -36,7 +36,7 @@ jobs:
       GATEWAY_REF: ${{ inputs.gateway_ref }}
       REPO_REFS: ${{ inputs.repo_refs }}
       E2E_MODEL: mock
-      E2E_UI_DIR: ${{ github.workspace }}/llmops-studio-ui
+      E2E_UI_DIR: ${{ github.workspace }}/evenbeam-ui
       # No GPU on the runner: the CI override removes the GPU reservation.
       COMPOSE_FILE: docker-compose.yml:docker-compose.ci.yml
     steps:
@@ -44,18 +44,18 @@ jobs:
 
       - uses: actions/checkout@v4
         with:
-          repository: LLMOps-Studio/llmops-studio-ui
+          repository: evenbeam/evenbeam-ui
           ref: ${{ inputs.ui_ref }}
-          path: llmops-studio-ui
+          path: evenbeam-ui
 
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: llmops-studio-ui/package-lock.json
+          cache-dependency-path: evenbeam-ui/package-lock.json
 
       - name: Install Playwright
-        working-directory: llmops-studio-ui
+        working-directory: evenbeam-ui
         run: npm ci && npx playwright install --with-deps chromium
 
       - name: Run the e2e
@@ -68,5 +68,5 @@ jobs:
           name: e2e-results
           path: |
             e2e-results/
-            llmops-studio-ui/test-results/
+            evenbeam-ui/test-results/
           retention-days: 7

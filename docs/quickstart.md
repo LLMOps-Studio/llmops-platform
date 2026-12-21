@@ -14,8 +14,8 @@ This page starts a small stack, runs the release gate of two versions of one age
 ## 1. Start a small stack
 
 ```bash
-git clone https://github.com/LLMOps-Studio/llmops-platform.git
-cd llmops-platform
+git clone https://github.com/evenbeam/evenbeam-platform.git
+cd evenbeam-platform
 cp .env.example .env
 make up STACK=ollama     # the core services and Ollama; no labs
 make demo                # pulls llama3.2:3b and loads the sample data
@@ -45,12 +45,12 @@ Do the same steps for version 2. Its prompt states the refund policy in steps. T
 
 ## 5. The same gate from CI
 
-The `llmops` CLI runs the same gate and gives the exit code 0 (PASS), 1 (blocked) or 2 (error):
+The `evenbeam` CLI runs the same gate and gives the exit code 0 (PASS), 1 (blocked) or 2 (error):
 
 ```bash
 # An API key: Access page → New key. Then:
 docker compose exec -T -e STUDIO_API_KEY=<key> studio-core \
-  llmops gate support/refund-bot@v1 --suite chat
+  evenbeam gate support/refund-bot@v1 --suite chat
 echo $?   # 1: version 1 is blocked
 ```
 

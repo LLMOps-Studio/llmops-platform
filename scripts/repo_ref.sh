@@ -1,7 +1,7 @@
 #!/bin/sh
 # Prints the git branch to build for one repository.
 # REPO_REFS holds "repository=branch" pairs, separated by commas, e.g.
-#   REPO_REFS="schema-lab=17-remove-streamlit,llmops-common=10-remove-streamlit"
+#   REPO_REFS="evenbeam-schema=my-branch,evenbeam-sdk=other-branch"
 # A repository that is not in the list builds from GIT_REF.
 set -eu
 repo="$1"
