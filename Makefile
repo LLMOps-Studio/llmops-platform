@@ -8,6 +8,9 @@
 DEMO_MODEL ?= llama3.2:3b
 # The default model of the labs and studio-core (docker-compose.yml).
 export DEMO_MODEL
+# make demo FLEET=100: also 100 fleet agents, each with one gate on the
+# gateway's mock model (no model cost); the studio queue runs the gates.
+FLEET ?= 0
 # The gateway alias of the Groq model for up-groq and demo-groq
 GROQ_MODEL ?= groq-qwen3.8-27b
 
@@ -62,7 +65,7 @@ up-full: keys
 demo:
 	docker compose exec -T ollama ollama pull $(DEMO_MODEL)
 	./scripts/wait_for.sh http://localhost:8000/health 300
-	docker compose exec -T studio-core python -m llmops_studio.demo
+	docker compose exec -T -e STUDIO_DEMO_FLEET=$(FLEET) studio-core python -m llmops_studio.demo
 	@echo "Demo users: lena (lead) and vic (viewer). Password: STUDIO_DEMO_PASSWORD, default demo-password-1."
 
 # Start the stack for a Groq model: remote calls go to api.groq.com only,
@@ -76,7 +79,7 @@ up-groq: keys
 # The demo data with the Groq model (no model download)
 demo-groq:
 	./scripts/wait_for.sh http://localhost:8000/health 300
-	docker compose exec -T -e STUDIO_DEMO_MODEL=$(GROQ_MODEL) studio-core python -m llmops_studio.demo
+	docker compose exec -T -e STUDIO_DEMO_MODEL=$(GROQ_MODEL) -e STUDIO_DEMO_FLEET=$(FLEET) studio-core python -m llmops_studio.demo
 	@echo "Demo versions use $(GROQ_MODEL). E2E: E2E_MODEL=$(GROQ_MODEL)"
 
 # Stop and remove all containers
