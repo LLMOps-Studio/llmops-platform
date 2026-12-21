@@ -8,5 +8,5 @@
 # Host ports do not operate on an internal network; the test runs its
 # checks inside the containers (docker compose exec).
 networks:
-  llmops_net:
+  evenbeam_net:
     internal: true

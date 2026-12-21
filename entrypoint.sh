@@ -10,7 +10,7 @@ if [ "$#" -gt 0 ]; then
 fi
 
 if [ -z "${APP_MODULE:-}" ]; then
-  echo "APP_MODULE env var is required (e.g. llmops_studio.app:app)" >&2
+  echo "APP_MODULE env var is required (e.g. evenbeam.app:app)" >&2
   exit 1
 fi
 

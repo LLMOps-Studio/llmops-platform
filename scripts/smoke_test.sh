@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-command health/consistency check for the full LLMOps Studio stack.
+# One-command health/consistency check for the full Evenbeam stack.
 # Run after `docker compose up -d` (give it ~30-60s to warm up first).
 #
 # Usage: ./scripts/smoke_test.sh

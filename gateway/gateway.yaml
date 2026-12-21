@@ -1,4 +1,4 @@
-# llmops-gateway configuration for the platform stack.
+# evenbeam-gateway configuration for the platform stack.
 # Every lab and studio-core sends its LLM calls here (OLLAMA_HOST=http://gateway:8080).
 # Environment overrides (see docker-compose.yml): EGRESS_MODE, EGRESS_ALLOWLIST,
 # OLLAMA_BASE_URL (host Ollama mode), VALKEY_URL.

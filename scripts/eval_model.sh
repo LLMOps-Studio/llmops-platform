@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Brings LLMOps Studio up pointed at an Ollama that already runs on the host
+# Brings Evenbeam up pointed at an Ollama that already runs on the host
 # (instead of the stack's own demo Ollama), then runs the smoke test.
-# Run from the llmops-platform directory.
+# Run from the evenbeam-platform directory.
 #
 # Usage: ./scripts/eval_model.sh <model-name>
 #   HOST_OLLAMA_URL_LOCAL  Ollama URL as seen from this machine
@@ -35,7 +35,7 @@ else
 fi
 
 echo
-echo "== Bringing up LLMOps Studio, pointed at the host Ollama =="
+echo "== Bringing up Evenbeam, pointed at the host Ollama =="
 if ! docker compose -f docker-compose.yml -f docker-compose.host-ollama.yml up -d; then
   echo "❌ docker compose up failed -- see output above."
   exit 1

@@ -1,9 +1,9 @@
 apiVersion: 1
 
 providers:
-  - name: llmops-dashboards
+  - name: evenbeam-dashboards
     orgId: 1
-    folder: LLMOps
+    folder: Evenbeam
     type: file
     disableDeletion: false
     updateIntervalSeconds: 30

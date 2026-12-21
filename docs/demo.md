@@ -110,18 +110,18 @@ curl -s -o /dev/null -w '%{http_code}\n' localhost:8080/v1/chat/completions \
 
 ## 5. Automatic check
 
-`make e2e` runs every check below one time on a new test stack (compose project `llmops-e2e`), then removes the test stack. Stop your stack first (`make down`). The volumes of your stack do not change; the models are copied from its Ollama volume. Options are in `scripts/e2e.sh`, for example `E2E_KEEP=1` to keep the test stack after a failure. The GitHub workflow **E2E** runs the same script with the mock model; start it by hand.
+`make e2e` runs every check below one time on a new test stack (compose project `evenbeam-e2e`), then removes the test stack. Stop your stack first (`make down`). The volumes of your stack do not change; the models are copied from its Ollama volume. Options are in `scripts/e2e.sh`, for example `E2E_KEEP=1` to keep the test stack after a failure. The GitHub workflow **E2E** runs the same script with the mock model; start it by hand.
 
 The UI repository has a Playwright test of this script:
 
 ```bash
-cd ../llmops-studio-ui
+cd ../evenbeam-ui
 E2E_BASE_URL=http://localhost:5173 E2E_PASSWORD=<admin password> npx playwright test e2e/demo.spec.ts
 ```
 
 `e2e/acceptance.spec.ts` checks the other Stage 1 scenarios: the labs of the deployment and the Providers page, RAG as steps, the code reviewer gate, and speed and tokens. Run it after `demo.spec.ts`.
 
-`e2e/stage2.spec.ts` checks steps 11 to 13, the old team addresses and the `llmops` CLI. Run it after `demo.spec.ts`. Set `E2E_PLATFORM_DIR` to this folder to also run the CLI in the studio-core container.
+`e2e/stage2.spec.ts` checks steps 11 to 13, the old team addresses and the `evenbeam` CLI. Run it after `demo.spec.ts`. Set `E2E_PLATFORM_DIR` to this folder to also run the CLI in the studio-core container.
 
 Add `E2E_REAL=1` to also check the verdicts (v1 FAIL, v2 PASS). With a
 Groq model, also add `E2E_MODEL=groq-qwen3.8-27b`.

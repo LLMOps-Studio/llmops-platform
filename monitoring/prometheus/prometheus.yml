@@ -7,17 +7,17 @@ scrape_configs:
       - targets: ["localhost:9090"]
 
   # LLM request time, TTFT, tokens and 429s for every service key.
-  - job_name: llmops-gateway
+  - job_name: evenbeam-gateway
     metrics_path: /metrics
     static_configs:
       - targets: ["gateway:8080"]
         labels:
-          project: llmops-studio
+          project: evenbeam
 
-  # Every python-service lab exposes /metrics via llmops_common's shared
+  # Every python-service lab exposes /metrics via evenbeam_sdk's shared
   # instrumentation helper (standard HTTP metrics for all, plus each lab's
   # own domain metrics -- e.g. schema-lab's extraction success rate).
-  - job_name: llmops-labs
+  - job_name: evenbeam-labs
     metrics_path: /metrics
     static_configs:
       - targets:
@@ -28,4 +28,4 @@ scrape_configs:
           - review-lab:8000
           - memory-lab:8000
         labels:
-          project: llmops-studio
+          project: evenbeam

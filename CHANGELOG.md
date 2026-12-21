@@ -8,6 +8,7 @@
 - Groq mode of `scripts/e2e.sh`: the specs give their gates a small set (`E2E_GATE_ROWS`, default 10), so a run fits the free daily limits.
 
 ### Changed
+- Renamed to Evenbeam: the repository is `evenbeam-platform` (was `llmops-platform`). The images are `ghcr.io/evenbeam/evenbeam-python`, `evenbeam-gateway` and `evenbeam-ui`; the network is `evenbeam_net`; the containers start with `evenbeam_`. `EVENBEAM_VERSION`, `EVENBEAM_SUBNET` and `EVENBEAM_DYNAMIC_RANGE` replace the `LLMOPS_` names. The old names still work until v2.0.0 and `make` gives a warning (`scripts/test_old_names.sh` checks this). Compose takes the project name from the folder: in a new `evenbeam-platform` folder the stack gets new volumes. To keep the volumes of an old `llmops-platform` folder, set `COMPOSE_PROJECT_NAME=llmops-platform` in `.env`.
 - The default image names are the GHCR names. Images that `make build` made before have the old names (`llmops-platform-python`, `llmops-gateway:local`): build again, or set `PYTHON_IMAGE` and `GATEWAY_IMAGE`.
 - The ChromaDB embedding model is in the Python image, so the RAG and memory labs do not download it at the first call.
 - Groq mode: the gateway does not wait for the Ollama service, which does not run.

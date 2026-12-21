@@ -1,6 +1,6 @@
 {
-  "title": "LLMOps: Schema Drift & Reliability",
-  "tags": ["llmops", "schema-lab"],
+  "title": "Evenbeam: Schema Drift & Reliability",
+  "tags": ["evenbeam", "schema-lab"],
   "timezone": "browser",
   "panels": [
     {

@@ -3,9 +3,9 @@ name: Release images
 # A tag vX.Y.Z builds the three images of the stack from the same tag of
 # each repository and pushes them to GHCR with the tags vX.Y.Z and latest:
 #
-#   ghcr.io/llmops-studio/llmops-python      studio-core and the five labs
-#   ghcr.io/llmops-studio/llmops-gateway     llmops-gateway
-#   ghcr.io/llmops-studio/llmops-studio-ui   the UI
+#   ghcr.io/evenbeam/evenbeam-python      studio-core and the five labs
+#   ghcr.io/evenbeam/evenbeam-gateway     evenbeam-gateway
+#   ghcr.io/evenbeam/evenbeam-ui   the UI
 #
 # Tag every repository with the same version before this tag (CHANGELOG).
 # `make up` pulls these images; `make build` builds from source.
@@ -28,7 +28,7 @@ permissions:
   packages: write
 
 env:
-  REGISTRY: ghcr.io/llmops-studio
+  REGISTRY: ghcr.io/evenbeam
   VERSION: ${{ inputs.version || github.ref_name }}
 
 jobs:
@@ -38,14 +38,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: llmops-python
+          - name: evenbeam-python
             context: .
             file: Dockerfile.python-services
-          - name: llmops-gateway
-            context: https://github.com/LLMOps-Studio/llmops-gateway.git
+          - name: evenbeam-gateway
+            context: https://github.com/evenbeam/evenbeam-gateway.git
             file: Dockerfile
-          - name: llmops-studio-ui
-            context: https://github.com/LLMOps-Studio/llmops-studio-ui.git
+          - name: evenbeam-ui
+            context: https://github.com/evenbeam/evenbeam-ui.git
             file: Dockerfile
     steps:
       - uses: actions/checkout@v4
@@ -69,13 +69,13 @@ jobs:
           file: ${{ matrix.file }}
           push: true
           build-args: |
-            GIT_ORG=LLMOps-Studio
+            GIT_ORG=evenbeam
             GIT_REF=${{ env.VERSION }}
             STUDIO_REF=${{ env.VERSION }}
             INCLUDE_LABS=rag,promptops,schema,review,memory
             INCLUDE_STUDIO=true
           labels: |
-            org.opencontainers.image.source=https://github.com/LLMOps-Studio/llmops-platform
+            org.opencontainers.image.source=https://github.com/evenbeam/evenbeam-platform
             org.opencontainers.image.version=${{ env.VERSION }}
           tags: |
             ${{ env.REGISTRY }}/${{ matrix.name }}:${{ env.VERSION }}
