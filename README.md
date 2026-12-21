@@ -11,6 +11,7 @@
 
 ## Recent Updates
 
+- **2026-12: release (Stage 5).** `make up` pulls the release images from GHCR. [docs/quickstart.md](docs/quickstart.md) runs a first gate in 10 minutes. [docs/limits.md](docs/limits.md) tells what v1 does not do. studio-core refuses uploads with archives, programs, pickles and PDF files with active content.
 - **2026-12: fleet (Stage 4).** studio-core starts runs from a queue. `STUDIO_MAX_RUNNING` (default 4) sets the runs of the whole stack at one time, and `STUDIO_MAX_RUNNING_PER_PROJECT` (default 2) sets the runs of one project. The admin can set a daily limit of model requests and tokens for each project. Each night studio-core checks the production versions again, and runs a gate only when an input changed. `make demo FLEET=100` also loads 100 agents with a gate each, on the mock model.
 - **2026-12: teams (Stage 3).** Each team project has its members and project roles (viewer, reviewer, engineer, lead). The admin sets the projects that can use each provider. The lab pages call the labs through studio-core, which checks the role and the provider. `make demo` also loads a second team (Knowledge), four more projects and the personas of the team scenarios.
 - **2026-12: demo.** `make demo` pulls llama3.2:3b and loads sample data: a team, a lead, a viewer and an agent with a weak (v1) and a good (v2) version. [docs/demo.md](docs/demo.md) is a 15-minute script of the full product. `REPO_REFS` builds any repository from a branch. promptops-lab and memory-lab keep their data in volumes.
@@ -288,5 +289,29 @@ Then open `http://localhost:5173` for the Studio canvas, or hit any lab's port d
 
 ## Roadmap
 
-- [ ] Self-hosted Langfuse (Review Lab only, optional profile)
-- [ ] Commit Grafana dashboards to the repo as JSON once Schema Lab's metrics are finalized
+The order after v1.0.0. Each phase adds only the items below. After Faz LC, the project gets maintenance only: fixes, security, dependencies, performance, tests and documents.
+
+| Phase | Contents |
+|---|---|
+| Faz S1: upload quarantine | An uploaded PDF or binary file goes first to a read-only quarantine. A scanner container without network access (ClamAV, file kind, size, archive ratio) examines it. A clean file goes to the asset store. Audit entries `asset.quarantined`, `asset.released`, `asset.rejected`. |
+| Faz 1.5: trust in the gate | Judge validation (a small human-labelled set; a warning below an agreement limit). Golden-set quality report (categories, difficulty, duplicate rows). Hardware data in each gate (GPU, VRAM, CPU, RAM, OS, quantization, warm-up). Robustness: the same gate does not start two times, a circuit breaker in the gateway, a retry does not count quota two times. A nightly FAIL opens a GitHub issue; a gate comments on a pull request; release freeze for each project; metric trends of an agent; `llmops dataset add`; a signed record of each release (attestation). |
+| Faz LC: Lab Creator | A template repository for your own lab (FastAPI, gateway client, `lab.yaml` manifest, Dockerfile, compose profile, tests). studio-core reads the labs and their Workflow Studio nodes from the manifests. Gates also check continuous metrics (MAE, RMSE, sMAPE, MASE). The first example is a time-series forecasting lab in its own repository. |
+
+Not planned: live monitoring of production traffic, single sign-on, a Kubernetes chart. See [docs/limits.md](docs/limits.md).
+
+## License
+
+LLMOps Studio is MIT-licensed: llmops-platform, llmops-studio, llmops-studio-ui, llmops-gateway, llmops-common and the labs.
+
+The stack also runs software and models with their own licenses. Read them before you use the stack in a company.
+
+| Part | License |
+|---|---|
+| Ollama, ChromaDB, Valkey, Prometheus | MIT, Apache 2.0, BSD 3-Clause, Apache 2.0 |
+| PostgreSQL, MLflow | PostgreSQL License, Apache 2.0 |
+| Grafana (monitoring profile) | AGPL 3.0 |
+| llama3.2:3b (demo model) | Llama 3.2 Community License: it has an acceptable use policy and conditions for large companies |
+| The ChromaDB embedding model (all-MiniLM-L6-v2) | Apache 2.0 |
+| Groq models (optional) | The model license and the Groq terms of service. Prompts and answers go to api.groq.com. |
+
+Your own models, datasets and corpora keep their licenses. The platform does not check them.
