@@ -2,7 +2,7 @@
 # LLMOps Platform Orchestration
 # =============================================================================
 
-.PHONY: up up-lite up-full configure down clean logs smoke keys egress-test studio-db demo up-groq demo-groq build e2e e2e-up e2e-spec e2e-down
+.PHONY: up up-lite up-full pull configure down clean logs smoke keys egress-test studio-db demo up-groq demo-groq build e2e e2e-up e2e-spec e2e-down
 
 # The model of the demo agent versions (studio demo data)
 DEMO_MODEL ?= llama3.2:3b
@@ -10,6 +10,8 @@ DEMO_MODEL ?= llama3.2:3b
 export DEMO_MODEL
 # make demo FLEET=100: also 100 fleet agents, each with one gate on the
 # gateway's mock model (no model cost); the studio queue runs the gates.
+# 1: `make up` pulls the release images first; 0: it uses the local images.
+PULL ?= 1
 FLEET ?= 0
 # The gateway alias of the Groq model for up-groq and demo-groq
 GROQ_MODEL ?= groq-qwen3.8-27b
@@ -37,6 +39,11 @@ studio-db: keys
 	docker compose up -d postgres
 	docker compose exec -T postgres sh /docker-entrypoint-initdb.d/10-studio.sh
 
+# Pull the release images from GHCR (LLMOPS_VERSION, default latest).
+# `make up` pulls first too; PULL=0 keeps the images that `make build` made.
+pull:
+	COMPOSE_PROFILES=$(PROFILES_FULL) docker compose pull --ignore-pull-failures
+
 # Build the images from GitHub. STUDIO_REF, STUDIO_UI_REF, GATEWAY_REF and
 # REPO_REFS select branches; a new commit on any of them is built, not
 # taken from the build cache.
@@ -50,15 +57,15 @@ configure:
 
 # Start the stack with PROFILES (see above)
 up: keys
-	sh scripts/stack_up.sh "$(PROFILES)"
+	STACK_PULL=$(PULL) sh scripts/stack_up.sh "$(PROFILES)"
 
 # Core, Ollama and the prompt lab: about 4 GB of RAM plus the model
 up-lite: keys
-	sh scripts/stack_up.sh "$(PROFILES_LITE)"
+	STACK_PULL=$(PULL) sh scripts/stack_up.sh "$(PROFILES_LITE)"
 
 # Every service: labs, MLflow and monitoring
 up-full: keys
-	sh scripts/stack_up.sh "$(PROFILES_FULL)"
+	STACK_PULL=$(PULL) sh scripts/stack_up.sh "$(PROFILES_FULL)"
 
 # Pull the demo model and load the sample data: team "support", a lead
 # (lena), a viewer (vic) and refund-bot v1/v2. Safe to run again.
@@ -74,7 +81,7 @@ demo:
 # https://console.groq.com/keys).
 up-groq: keys
 	@grep -q '^GROQ_API_KEY=.' .env || { echo "Set GROQ_API_KEY in .env first." >&2; exit 1; }
-	GROQ_MODEL=$(GROQ_MODEL) sh scripts/stack_up.sh "$(PROFILES_GROQ)" -f docker-compose.yml -f docker-compose.groq.yml
+	STACK_PULL=$(PULL) GROQ_MODEL=$(GROQ_MODEL) sh scripts/stack_up.sh "$(PROFILES_GROQ)" -f docker-compose.yml -f docker-compose.groq.yml
 
 # The demo data with the Groq model (no model download)
 demo-groq:
