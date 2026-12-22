@@ -12,6 +12,9 @@
 #   monitoring  prometheus and grafana
 # `make up` starts all profiles; `make up-lite` core + ollama + lab-prompt.
 
+# A fixed project name: the volumes are evenbeam_* in every folder.
+name: evenbeam
+
 x-python-service: &python-service
   build:
     context: .
