@@ -1,10 +1,10 @@
 # Changelog
 
-## Unreleased (Stage 5: v1.0.0)
+## 1.0.0 (2026-12-22)
 
 ### Added
 - GitHub workflow **Release images**: a tag `vX.Y.Z` builds the Python, gateway and UI images from the same tag of each repository and pushes them to GHCR (`vX.Y.Z` and `latest`).
-- `make pull`. `make up` pulls the release images first (`LLMOPS_VERSION`, default `latest`); `PULL=0` keeps the local images.
+- `make pull`. `make up` pulls the release images first (`EVENBEAM_VERSION`, default `latest`); `PULL=0` keeps the local images.
 - Groq mode of `scripts/e2e.sh`: the specs give their gates a small set (`E2E_GATE_ROWS`, default 10), so a run fits the free daily limits.
 
 ### Changed
@@ -12,6 +12,12 @@
 - The default image names are the GHCR names. Images that `make build` made before have the old names (`llmops-platform-python`, `llmops-gateway:local`): build again, or set `PYTHON_IMAGE` and `GATEWAY_IMAGE`.
 - The ChromaDB embedding model is in the Python image, so the RAG and memory labs do not download it at the first call.
 - Groq mode: the gateway does not wait for the Ollama service, which does not run.
+- `make keys` writes only the secret files that do not exist.
+- README: the current stack and architecture, without the old history.
+
+### Security
+- The Postgres superuser and the Grafana admin get random passwords (`secrets/postgres.env`, `secrets/grafana.env`) from `make keys`. Before, the compose file had fixed passwords. A Postgres volume from before this change: run `make postgres-password` one time.
+- Ollama, ChromaDB, MLflow, the labs, Prometheus and Grafana listen only on `127.0.0.1`. `DEV_PORTS_BIND=0.0.0.0` opens them to the network.
 
 ## 0.4.0 (Stage 4: fleet, run queue and project quotas)
 

@@ -2,7 +2,7 @@
 # Evenbeam platform Orchestration
 # =============================================================================
 
-.PHONY: up up-lite up-full pull configure down clean logs smoke keys egress-test studio-db demo up-groq demo-groq build e2e e2e-up e2e-spec e2e-down
+.PHONY: postgres-password up up-lite up-full pull configure down clean logs smoke keys egress-test studio-db demo up-groq demo-groq build e2e e2e-up e2e-spec e2e-down
 
 # The model of the demo agent versions (studio demo data)
 DEMO_MODEL ?= llama3.2:3b
@@ -47,6 +47,12 @@ keys:
 studio-db: keys
 	docker compose up -d postgres
 	docker compose exec -T postgres sh /docker-entrypoint-initdb.d/10-studio.sh
+
+# Set the random Postgres superuser password (secrets/postgres.env) in a
+# Postgres volume made with the old fixed password. Run once after an update.
+postgres-password: keys
+	docker compose up -d postgres
+	echo "ALTER ROLE mlflow PASSWORD :'pw';" | docker compose exec -T postgres sh -c 'psql -q -U mlflow -d mlflow -v pw="$$POSTGRES_PASSWORD"'
 
 # Pull the release images from GHCR (EVENBEAM_VERSION, default latest).
 # `make up` pulls first too; PULL=0 keeps the images that `make build` made.

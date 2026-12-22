@@ -51,7 +51,7 @@ services:
     image: ollama/ollama:0.32.0
     container_name: evenbeam_ollama
     ports:
-      - "11435:11434"
+      - "${DEV_PORTS_BIND:-127.0.0.1}:11435:11434"
     volumes:
       - ollama_data:/root/.ollama
     restart: unless-stopped
@@ -113,7 +113,7 @@ services:
     image: chromadb/chroma:0.5.3
     container_name: evenbeam_chroma
     ports:
-      - "8088:8000"
+      - "${DEV_PORTS_BIND:-127.0.0.1}:8088:8000"
     environment:
       - IS_PERSISTENT=TRUE
       - PERSIST_DIRECTORY=/chroma/chroma
@@ -131,13 +131,18 @@ services:
     image: evenbeam-mlflow:3.7.0
     container_name: evenbeam_mlflow
     ports:
-      - "5000:5000"
-    command: >
-      mlflow server
-      --backend-store-uri postgresql://mlflow:mlflow_secret@postgres:5432/mlflow
-      --default-artifact-root /mlflow/artifacts
-      --host 0.0.0.0
-      --port 5000
+      - "${DEV_PORTS_BIND:-127.0.0.1}:5000:5000"
+    # POSTGRES_PASSWORD comes from secrets/postgres.env (make keys).
+    env_file: secrets/postgres.env
+    command:
+      - sh
+      - -c
+      - >-
+        exec mlflow server
+        --backend-store-uri "postgresql://mlflow:$${POSTGRES_PASSWORD}@postgres:5432/mlflow"
+        --default-artifact-root /mlflow/artifacts
+        --host 0.0.0.0
+        --port 5000
     environment:
       # MLflow 3.x rejects requests whose Host header isn't in its allowed
       # list (DNS-rebinding protection) -- the default list only covers
@@ -248,7 +253,7 @@ services:
       - CHROMA_HOST=chromadb
       - CHROMA_PORT=8000
     ports:
-      - "8002:8000"
+      - "${DEV_PORTS_BIND:-127.0.0.1}:8002:8000"
 
   promptops-lab:
     profiles: [lab-prompt]
@@ -266,7 +271,7 @@ services:
     volumes:
       - promptops_data:/data
     ports:
-      - "8003:8000"
+      - "${DEV_PORTS_BIND:-127.0.0.1}:8003:8000"
 
   schema-lab:
     profiles: [lab-schema]
@@ -280,7 +285,7 @@ services:
       - OLLAMA_DEFAULT_MODEL=${DEMO_MODEL:-llama3.2:3b}
       - MLFLOW_TRACKING_URI=${STACK_MLFLOW_URI:-http://mlflow:5000}
     ports:
-      - "8004:8000"
+      - "${DEV_PORTS_BIND:-127.0.0.1}:8004:8000"
 
   review-lab:
     profiles: [lab-review]
@@ -295,7 +300,7 @@ services:
       # The model of a call that names none: the model that `make demo` pulls.
       - OLLAMA_DEFAULT_MODEL=${DEMO_MODEL:-llama3.2:3b}
     ports:
-      - "8005:8000"
+      - "${DEV_PORTS_BIND:-127.0.0.1}:8005:8000"
 
   memory-lab:
     profiles: [lab-memory]
@@ -314,7 +319,7 @@ services:
     volumes:
       - memory_data:/data
     ports:
-      - "8006:8000"
+      - "${DEV_PORTS_BIND:-127.0.0.1}:8006:8000"
 
   # ==========================================
   # 3. UI -- SEPARATE IMAGE, PULLED FROM ITS OWN REPO
@@ -352,11 +357,13 @@ services:
       - "127.0.0.1:5432:5432"
     environment:
       - POSTGRES_USER=mlflow
-      - POSTGRES_PASSWORD=mlflow_secret
       - POSTGRES_DB=mlflow
-    # STUDIO_DB_PASSWORD for the init script that creates the studio
-    # database (postgres/init, runs on a new volume).
-    env_file: secrets/postgres-studio.env
+    # POSTGRES_PASSWORD (random, make keys) and STUDIO_DB_PASSWORD for the
+    # init script that creates the studio database (postgres/init, runs on
+    # a new volume).
+    env_file:
+      - secrets/postgres.env
+      - secrets/postgres-studio.env
     volumes:
       - pg_data:/var/lib/postgresql/data
       - ./postgres/init:/docker-entrypoint-initdb.d:ro
@@ -369,7 +376,7 @@ services:
     image: prom/prometheus:v3.5.0
     container_name: evenbeam_prometheus
     ports:
-      - "9090:9090"
+      - "${DEV_PORTS_BIND:-127.0.0.1}:9090:9090"
     volumes:
       - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     restart: unless-stopped
@@ -381,13 +388,15 @@ services:
     image: grafana/grafana:12.1.0
     container_name: evenbeam_grafana
     ports:
-      - "3001:3000"
+      - "${DEV_PORTS_BIND:-127.0.0.1}:3001:3000"
     environment:
       # No usage reports or update checks leave the host.
       - GF_ANALYTICS_REPORTING_ENABLED=false
       - GF_ANALYTICS_CHECK_FOR_UPDATES=false
       - GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES=false
       - GF_ANALYTICS_FEEDBACK_LINKS_ENABLED=false
+    # GF_SECURITY_ADMIN_PASSWORD (random, make keys); the user is admin.
+    env_file: secrets/grafana.env
     volumes:
       - grafana_data:/var/lib/grafana
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
