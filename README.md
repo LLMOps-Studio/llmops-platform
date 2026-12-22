@@ -102,7 +102,7 @@ The README and the `.env.example` of each lab use these values.
 | Prometheus *(optional)* | `9090` | `9090` | Metrics collection |
 | Grafana | `3001` | `3000` | Dashboards |
 
-The lab ports (`8002` to `8006`) are open for development. A direct call to a lab does not go through the role and provider checks of studio-core. Close these ports in production.
+Ollama, ChromaDB, MLflow, the labs, Prometheus and Grafana have no sign-in or a weak one, so their ports listen only on `127.0.0.1`. A direct call to a lab or to Ollama does not go through the role, provider and egress checks. `DEV_PORTS_BIND=0.0.0.0` opens them to the network; do not use it on a shared network. The gateway, studio-core and the UI listen on all interfaces.
 
 ## Quick start
 
@@ -138,11 +138,13 @@ curl -s localhost:8080/v1/chat/completions -H "Authorization: Bearer $KEY" \
 | File | Contents |
 |---|---|
 | `secrets/studio.env` | The database URL of studio-core and its workers. The first studio admin: user `admin`, password in `STUDIO_ADMIN_PASSWORD`. |
+| `secrets/postgres.env` | The password of the Postgres superuser (`mlflow`), for Postgres and MLflow. |
 | `secrets/postgres-studio.env` | The password of the `studio` database role. |
+| `secrets/grafana.env` | The password of the Grafana user `admin`. |
 | `secrets/review-lab.env` | The GitHub webhook secret of review-lab. |
 | `gateway/keys/studio-admin.env` | The gateway admin key of studio-core, for the Providers page (key status, egress allowlist). `make keys` adds it to an existing key set and does not change the other keys. |
 
-The script does not replace files that exist. Postgres creates the `studio` database when its volume is new. If your Postgres volume existed before this change, run `make studio-db` one time.
+The script writes only the files that do not exist. Postgres creates the `studio` database when its volume is new. A Postgres volume from before v1.0.0 has the old fixed superuser password: run `make postgres-password` one time. If the volume is older than the `studio` database, run `make studio-db` one time.
 
 ### Demo
 
