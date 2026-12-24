@@ -64,4 +64,4 @@ The free Groq plan gives 100 requests a day for each model, and one gate of the 
 
 - [demo.md](demo.md): the full product in 15 minutes, with the labs and Workflow Studio.
 - [limits.md](limits.md): what v1 does not do.
-- `make down` stops the stack. `make clean` also removes its data.
+- `make down` stops the stack. `make clean` also deletes its data and asks first. `make backup` makes a copy.

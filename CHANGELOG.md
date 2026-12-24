@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.0.1 (2026-12-24)
+
+### Added
+- `make backup` and `make restore FROM=<folder>`: a copy of the databases and the uploaded files. CI makes a copy and puts it back.
+- `make admin-password NAME=<username>`: a new password for an admin who cannot sign in.
+- README: how to make a backup, update and go back to the old version.
+
+### Changed
+- `make clean` asks before it deletes the data. `CONFIRM=yes` skips the question.
+
 ## 1.0.0 (2026-12-22)
 
 ### Added

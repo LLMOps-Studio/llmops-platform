@@ -2,7 +2,7 @@
 # Evenbeam platform Orchestration
 # =============================================================================
 
-.PHONY: postgres-password up up-lite up-full pull configure down clean logs smoke keys egress-test studio-db demo up-groq demo-groq build e2e e2e-up e2e-spec e2e-down
+.PHONY: backup restore admin-password postgres-password up up-lite up-full pull configure down clean logs smoke keys egress-test studio-db demo up-groq demo-groq build e2e e2e-up e2e-spec e2e-down
 
 # The model of the demo agent versions (studio demo data)
 DEMO_MODEL ?= llama3.2:3b
@@ -108,8 +108,33 @@ demo-groq:
 down:
 	COMPOSE_PROFILES=$(PROFILES_FULL) docker compose down
 
-# Stop and remove all containers and local volumes
+# Copy the databases and the uploaded files to backups/<date>. TO=<folder>
+# selects another folder. Run it before an update.
+backup:
+	sh scripts/backup.sh save $(TO)
+
+# Put a copy back: make restore FROM=backups/<date>
+restore:
+	@[ -n "$(FROM)" ] || { echo "Usage: make restore FROM=backups/<date>" >&2; exit 1; }
+	CONFIRM="$(CONFIRM)" sh scripts/backup.sh restore "$(FROM)"
+
+# Set a new password for an admin who cannot sign in: make admin-password
+# NAME=<username> (default admin). It asks for the password.
+NAME ?= admin
+admin-password:
+	@printf 'New password for %s (12 characters or more): ' "$(NAME)"; \
+	trap 'stty echo 2>/dev/null' EXIT INT TERM; stty -echo 2>/dev/null; IFS= read -r password; stty echo 2>/dev/null; echo; \
+	printf '%s\n' "$$password" | docker compose exec -T studio-core python -m evenbeam.auth.reset "$(NAME)"
+
+# Remove all containers and ALL DATA of the stack: agents, gates, users,
+# datasets, models. It asks first; CONFIRM=yes skips the question.
 clean:
+	@if [ "$(CONFIRM)" != "yes" ]; then \
+	  echo "This deletes all data of the stack: agents, gates, users, datasets and models."; \
+	  echo "make down stops the stack and keeps the data. make backup makes a copy."; \
+	  printf 'Type "delete" to go on: '; read -r answer; \
+	  [ "$$answer" = "delete" ] || { echo "Nothing was deleted."; exit 1; }; \
+	fi
 	COMPOSE_PROFILES=$(PROFILES_FULL) docker compose down -v
 
 # Follow the logs of all services

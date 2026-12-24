@@ -146,6 +146,20 @@ curl -s localhost:8080/v1/chat/completions -H "Authorization: Bearer $KEY" \
 
 The script writes only the files that do not exist. Postgres creates the `studio` database when its volume is new. A Postgres volume from before v1.0.0 has the old fixed superuser password: run `make postgres-password` one time. If the volume is older than the `studio` database, run `make studio-db` one time.
 
+### Backup and update
+
+| Task | Command |
+|---|---|
+| Make a copy of the data | `make backup`. It writes the two databases and the uploaded files to `backups/<date>`. |
+| Put a copy back | `make restore FROM=backups/<date>`, then `make up`. It asks first. |
+| Update to a new version | `make backup`, then `git pull`, then `make up`. studio-core changes its database tables at the start. |
+| Go back to the old version | Get the old tag of this repository. Then `make restore FROM=backups/<date>` and `EVENBEAM_VERSION=<old version> make up`. |
+| Set a new password for an admin who cannot sign in | `make admin-password NAME=admin`. |
+| Stop the stack and keep the data | `make down`. |
+| Delete the stack and all its data | `make clean`. It asks first. |
+
+A copy does not contain `secrets/` and `gateway/keys/`. Keep them in a safe place: without them, a restore on another computer does not work. The models of Ollama and the data of the labs, Grafana and ChromaDB are also not in the copy.
+
 ### Demo
 
 ```bash
