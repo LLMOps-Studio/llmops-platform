@@ -94,6 +94,17 @@ jobs:
       - name: Run smoke tests
         run: ./scripts/smoke_test.sh
 
+      # A copy of the data goes back into the running stack.
+      - name: Backup and restore
+        env:
+          COMPOSE_FILE: docker-compose.yml:docker-compose.ci.yml
+        run: |
+          make backup TO=/tmp/evenbeam-backup
+          make restore FROM=/tmp/evenbeam-backup CONFIRM=yes
+          docker compose up -d
+          ./scripts/wait_for.sh http://localhost:8000/health 120
+          ./scripts/smoke_test.sh
+
       # Same images, network without internet: every service must still work.
       - name: Egress test (internal network)
         env:

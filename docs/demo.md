@@ -8,7 +8,7 @@ real local model (llama3.2:3b). No data goes out of the machine.
 1. Start the stack and load the sample data:
 
    ```bash
-   make clean && make up && make demo
+   make clean CONFIRM=yes && make up && make demo
    ```
 
    `make demo` pulls llama3.2:3b (approximately 2 GB, one time) and adds:

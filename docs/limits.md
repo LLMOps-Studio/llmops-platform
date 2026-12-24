@@ -13,7 +13,7 @@ This page tells what Evenbeam v1 does not do, and what its numbers do not show. 
 | Remote models are not fully repeatable | For an Ollama model, a gate records the digest, so a changed model shows. A remote provider (for example Groq) gives no digest: the same model name can give other answers on another day. A gate records the provider and the upstream model name, but the platform cannot prove that the remote model did not change. |
 | Fleet tested with the mock model | `make demo FLEET=100` runs 100 agents with gates through the normal API and the run queue, on the mock model. There is no test of 100 or 200 agents with real model inference on one machine. With a real model, the time of a nightly check grows with the number of production versions. |
 | One machine | The compose stack runs on one host. There is no high-availability setup and no Kubernetes chart. |
-| English user interface | The UI and the API messages are in English. |
+| Two languages | The UI is in English and Turkish. The API messages are in English. |
 
 ## Two kinds of numbers
 
