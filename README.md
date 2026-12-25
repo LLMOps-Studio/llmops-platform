@@ -52,7 +52,7 @@ flowchart LR
     GW --> Prom["Prometheus, Grafana"]
 ```
 
-All model calls go through [evenbeam-gateway](https://github.com/evenbeam/evenbeam-gateway). Each lab and studio-core has its own API key (`make keys`), so Prometheus shows the latency, the tokens and the 429 answers of each service. `EGRESS_MODE=local-only` (default) blocks remote providers. `make egress-test` runs the stack on a network without internet access. Telemetry is off in every image.
+All model calls go through [evenbeam-gateway](https://github.com/evenbeam/evenbeam-gateway). Each lab and studio-core has its own API key (`make keys`), so Prometheus shows the latency, the tokens and the 429 answers of each service. `EGRESS_MODE=local-only` (default) blocks remote providers. An admin changes the mode and enters provider keys in the app (**Operate > Providers**); no restart is necessary. `EGRESS_LOCKED=true` keeps the mode. `make egress-test` runs the stack on a network without internet access. Telemetry is off in every image.
 
 The stack starts with one command. Compose profiles select the services:
 
@@ -76,7 +76,7 @@ make egress-test                   # run the stack without internet access
 make down
 ```
 
-`make up` also stops the services of the profiles that you did not select. The UI hides a lab that does not run, and a run that needs it gets a clear error. `make configure` changes only the `COMPOSE_PROFILES` line of `.env`.
+`make up` also stops the services of the profiles that you did not select. The UI hides a lab that does not run, and a run that needs it gets a clear error. `make configure` changes only the `COMPOSE_PROFILES` line of `.env`. An admin turns an installed lab on, off, or on when needed in the app (**Operate > Labs**).
 
 ## Fixed port contract
 
@@ -150,7 +150,7 @@ The script writes only the files that do not exist. Postgres creates the `studio
 
 | Task | Command |
 |---|---|
-| Make a copy of the data | `make backup`. It writes the two databases and the uploaded files to `backups/<date>`. |
+| Make a copy of the data | `make backup`. It writes the two databases and the uploaded files to `backups/<date>`. The key for the encrypted texts goes to `secrets/data-keys/`: keep it in another place than the copy. |
 | Put a copy back | `make restore FROM=backups/<date>`, then `make up`. It asks first. |
 | Update to a new version | `make backup`, then `git pull`, then `make up`. studio-core changes its database tables at the start. |
 | Go back to the old version | Get the old tag of this repository. Then `make restore FROM=backups/<date>` and `EVENBEAM_VERSION=<old version> make up`. |
@@ -239,8 +239,8 @@ Then open `http://localhost:5173`.
 | Need | What changes |
 |---|---|
 | Test your own fine-tuned model | `ollama create` in the stack's Ollama: see [docs/own-model.md](docs/own-model.md). |
-| Use Ollama on the host | `docker-compose.host-ollama.yml`. |
-| Use a remote provider | `docker-compose.groq.yml` and `EGRESS_MODE=allowlist`. Prompts and answers then leave the machine. |
+| Use Ollama on the host | In the app: **Operate > Providers > Ollama**. On Linux, start Ollama with `OLLAMA_HOST=0.0.0.0`. |
+| Use a remote provider | In the app: **Operate > Providers**, enter the key and allow the provider. For a stack without Ollama, use `docker-compose.groq.yml`. Prompts and answers then leave the machine. |
 | Add a monitoring tool | Add a service on `evenbeam_net`. |
 
 ## Roadmap

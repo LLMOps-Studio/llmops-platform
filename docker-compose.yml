@@ -40,10 +40,26 @@ x-python-service: &python-service
   # restart policy at all, so a lost race meant staying dead permanently
   # instead of just restarting once the dependency was up.
   restart: unless-stopped
+  # entrypoint.sh starts as root only to give the volumes to the user
+  # "evenbeam"; then it changes to that user and has no rights left.
+  cap_drop: [ALL]
+  cap_add: [CHOWN, DAC_OVERRIDE, SETGID, SETUID]
+  security_opt: &no-new-rights
+    - no-new-privileges:true
+  # A check service or a webhook on this computer: host.docker.internal.
+  extra_hosts: &this-computer
+    - "host.docker.internal:host-gateway"
   depends_on:
     - gateway
   networks:
     - evenbeam_net
+
+# A lab: scripts/lab_switch.py runs in front of it, so an admin can turn it
+# on and off in the app (Operate, Labs) without Docker. Its port 8010 is
+# only on the network of the stack.
+x-lab: &lab
+  <<: *python-service
+  entrypoint: ["/entrypoint.sh", "python", "/lab_switch.py"]
 
 services:
   # ==========================================
@@ -76,14 +92,21 @@ services:
       context: https://github.com/evenbeam/evenbeam-gateway.git#${GATEWAY_REF:-main}
     image: ${GATEWAY_IMAGE:-ghcr.io/evenbeam/evenbeam-gateway:${EVENBEAM_VERSION:-${LLMOPS_VERSION:-latest}}}
     container_name: evenbeam_gateway
+    # Only this computer. API_BIND=0.0.0.0: other computers too.
     ports:
-      - "8080:8080"
+      - "${API_BIND:-127.0.0.1}:8080:8080"
+    cap_drop: [ALL]
+    security_opt: *no-new-rights
     environment:
       - GATEWAY_CONFIG=/etc/evenbeam-gateway/gateway.yaml
       - GATEWAY_KEYS_FILE=/etc/evenbeam-gateway/keys/keys.yaml
-      # The egress allowlist set on the Providers page stays over restarts.
+      # Changes on the Providers page stay over restarts. The provider keys
+      # in it are encrypted with secret.key in the same volume.
       - GATEWAY_STATE_FILE=/var/lib/evenbeam-gateway/state.json
+      # The first value; an admin changes it in the app (Operate, Providers).
       - EGRESS_MODE=${EGRESS_MODE:-local-only}
+      # true: nobody can change the egress mode in the app.
+      - EGRESS_LOCKED=${EGRESS_LOCKED:-false}
       - VALKEY_URL=redis://valkey:6379/0
       - GROQ_API_KEY=${GROQ_API_KEY:-}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
@@ -91,6 +114,8 @@ services:
       - ./gateway/gateway.yaml:/etc/evenbeam-gateway/gateway.yaml:ro
       - ./gateway/keys/keys.yaml:/etc/evenbeam-gateway/keys/keys.yaml:ro
       - gateway_state:/var/lib/evenbeam-gateway
+    # The Ollama of this computer: http://host.docker.internal:11434
+    extra_hosts: *this-computer
     depends_on:
       ollama:
         condition: service_started
@@ -104,7 +129,7 @@ services:
   # Valkey (BSD-3, Redis-protocol compatible): shared rate-limit and token
   # counters for the gateway. No host port.
   valkey:
-    image: valkey/valkey:8.1.4-alpine
+    image: valkey/valkey:8.1.13-alpine
     container_name: evenbeam_valkey
     command: ["valkey-server", "--save", "", "--appendonly", "no"]
     restart: unless-stopped
@@ -131,7 +156,7 @@ services:
   mlflow:
     profiles: [mlflow]
     build: ./mlflow
-    image: evenbeam-mlflow:3.7.0
+    image: evenbeam-mlflow:3.19.0
     container_name: evenbeam_mlflow
     ports:
       - "${DEV_PORTS_BIND:-127.0.0.1}:5000:5000"
@@ -141,8 +166,9 @@ services:
       - sh
       - -c
       - >-
-        exec mlflow server
-        --backend-store-uri "postgresql://mlflow:$${POSTGRES_PASSWORD}@postgres:5432/mlflow"
+        mlflow db upgrade "postgresql+psycopg2://mlflow:$${POSTGRES_PASSWORD}@postgres:5432/mlflow" &&
+        exec mlflow server --workers 1
+        --backend-store-uri "postgresql+psycopg2://mlflow:$${POSTGRES_PASSWORD}@postgres:5432/mlflow"
         --default-artifact-root /mlflow/artifacts
         --host 0.0.0.0
         --port 5000
@@ -156,8 +182,12 @@ services:
       - MLFLOW_SERVER_ALLOWED_HOSTS=mlflow:5000,localhost:5000,127.0.0.1:5000
       - MLFLOW_DISABLE_TELEMETRY=true
       - DO_NOT_TRACK=1
+      # Evenbeam runs no MLflow jobs; their processes need 2 GB of memory.
+      - MLFLOW_SERVER_ENABLE_JOB_EXECUTION=false
     volumes:
       - mlflow_data:/mlflow
+    cap_drop: [ALL]
+    security_opt: *no-new-rights
     depends_on:
       - postgres
     restart: unless-stopped
@@ -189,6 +219,10 @@ services:
       - STUDIO_MAX_RUNNING_PER_PROJECT=${STUDIO_MAX_RUNNING_PER_PROJECT:-2}
       # Uploaded datasets and corpora; core, worker and beat share the volume.
       - STUDIO_UPLOADS_DIR=/data/uploads
+      # The UI calls the API on its own address: no other site may.
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-}
+      # true behind HTTPS: the browser then sends the cookies only over TLS.
+      - STUDIO_COOKIE_SECURE=${STUDIO_COOKIE_SECURE:-false}
       - VALKEY_URL=redis://valkey:6379/1
       - MLFLOW_TRACKING_URI=${STACK_MLFLOW_URI:-http://mlflow:5000}
       - CHROMA_HOST=chromadb
@@ -201,8 +235,9 @@ services:
       - studio_uploads:/data/uploads
       # Only studio-core has the key; the worker and beat do not need it.
       - ./gateway/keys/studio-admin.env:/run/evenbeam/gateway-admin.env:ro
+    # Only this computer; the UI has the same API at /api of its own port.
     ports:
-      - "8000:8000"
+      - "${API_BIND:-127.0.0.1}:8000:8000"
     depends_on:
       gateway:
         condition: service_started
@@ -244,7 +279,7 @@ services:
 
   rag-lab:
     profiles: [lab-rag]
-    <<: *python-service
+    <<: *lab
     env_file: gateway/keys/rag-lab.env
     container_name: evenbeam_rag_lab
     environment:
@@ -255,12 +290,14 @@ services:
       - MLFLOW_TRACKING_URI=${STACK_MLFLOW_URI:-http://mlflow:5000}
       - CHROMA_HOST=chromadb
       - CHROMA_PORT=8000
+    volumes:
+      - ./scripts/lab_switch.py:/lab_switch.py:ro
     ports:
       - "${DEV_PORTS_BIND:-127.0.0.1}:8002:8000"
 
   promptops-lab:
     profiles: [lab-prompt]
-    <<: *python-service
+    <<: *lab
     env_file: gateway/keys/promptops-lab.env
     container_name: evenbeam_promptops_lab
     environment:
@@ -273,12 +310,13 @@ services:
       - PROMPTOPS_PROMPTS_DIR=/data/prompts
     volumes:
       - promptops_data:/data
+      - ./scripts/lab_switch.py:/lab_switch.py:ro
     ports:
       - "${DEV_PORTS_BIND:-127.0.0.1}:8003:8000"
 
   schema-lab:
     profiles: [lab-schema]
-    <<: *python-service
+    <<: *lab
     env_file: gateway/keys/schema-lab.env
     container_name: evenbeam_schema_lab
     environment:
@@ -287,12 +325,14 @@ services:
       # The model of a call that names none: the model that `make demo` pulls.
       - OLLAMA_DEFAULT_MODEL=${DEMO_MODEL:-llama3.2:3b}
       - MLFLOW_TRACKING_URI=${STACK_MLFLOW_URI:-http://mlflow:5000}
+    volumes:
+      - ./scripts/lab_switch.py:/lab_switch.py:ro
     ports:
       - "${DEV_PORTS_BIND:-127.0.0.1}:8004:8000"
 
   review-lab:
     profiles: [lab-review]
-    <<: *python-service
+    <<: *lab
     env_file:
       - gateway/keys/review-lab.env
       - secrets/review-lab.env
@@ -302,12 +342,14 @@ services:
       - OLLAMA_HOST=http://gateway:8080
       # The model of a call that names none: the model that `make demo` pulls.
       - OLLAMA_DEFAULT_MODEL=${DEMO_MODEL:-llama3.2:3b}
+    volumes:
+      - ./scripts/lab_switch.py:/lab_switch.py:ro
     ports:
       - "${DEV_PORTS_BIND:-127.0.0.1}:8005:8000"
 
   memory-lab:
     profiles: [lab-memory]
-    <<: *python-service
+    <<: *lab
     env_file: gateway/keys/memory-lab.env
     container_name: evenbeam_memory_lab
     environment:
@@ -321,6 +363,7 @@ services:
       - FEEDBACK_DB_PATH=/data/feedback.db
     volumes:
       - memory_data:/data
+      - ./scripts/lab_switch.py:/lab_switch.py:ro
     ports:
       - "${DEV_PORTS_BIND:-127.0.0.1}:8006:8000"
 
@@ -335,7 +378,10 @@ services:
     image: ${UI_IMAGE:-ghcr.io/evenbeam/evenbeam-ui:${EVENBEAM_VERSION:-${LLMOPS_VERSION:-latest}}}
     container_name: evenbeam_ui
     ports:
-      - "5173:80"
+      - "${UI_BIND:-0.0.0.0}:5173:80"
+    cap_drop: [ALL]
+    cap_add: [CHOWN, NET_BIND_SERVICE, SETGID, SETUID]
+    security_opt: *no-new-rights
     depends_on:
       - studio-core
     networks:
@@ -376,7 +422,7 @@ services:
 
   prometheus:
     profiles: [monitoring]
-    image: prom/prometheus:v3.5.0
+    image: prom/prometheus:v3.13.7
     container_name: evenbeam_prometheus
     ports:
       - "${DEV_PORTS_BIND:-127.0.0.1}:9090:9090"
@@ -388,7 +434,7 @@ services:
 
   grafana:
     profiles: [monitoring]
-    image: grafana/grafana:12.1.0
+    image: grafana/grafana:12.4.18
     container_name: evenbeam_grafana
     ports:
       - "${DEV_PORTS_BIND:-127.0.0.1}:3001:3000"

@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.1.0 (not released)
+
+### Added
+- `scripts/lab_switch.py` runs in front of each lab. An admin turns a lab on, off, or on only when somebody uses it (Operate, Labs), without a restart. A lab that sleeps wakes at the next request.
+- The gateway and studio-core reach this computer at `host.docker.internal`, also on Linux. So the app can use the Ollama of this computer, and a check service on it.
+- `EGRESS_LOCKED=true` keeps the egress mode of the installation. The default lets an admin change it in the app.
+
+### Changed
+- `EGRESS_MODE` and the provider keys in `.env` are first values. A change in the app (Operate, Providers) goes before them and needs no restart.
+- The ports 8000 (API) and 8080 (gateway) answer only this computer. `API_BIND=0.0.0.0` opens them. The UI has the API on its own port.
+- MLflow 3.19 (was 3.7). It changes its database at the first start, and MLflow 3.7 cannot read it after that: make a backup before the update. Valkey 8.1.13, Prometheus 3.13.7 and Grafana 12.4.18.
+
+### Security
+- The Python services run as the user `evenbeam`, not as root, and cannot change their packages. The gateway, the UI and the Python services have only the Linux rights that they need.
+- `make backup` puts the key of the encrypted texts in `secrets/data-keys/`, not in the copy.
+- `STUDIO_COOKIE_SECURE=true` for an installation behind HTTPS.
+
 ## 1.0.1 (2026-12-24)
 
 ### Added

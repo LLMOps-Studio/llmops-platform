@@ -28,6 +28,9 @@ jobs:
       - name: Old LLMOPS_* names fall back to EVENBEAM_*
         run: ./scripts/test_old_names.sh
 
+      - name: Test the lab switch
+        run: python3 scripts/test_lab_switch.py
+
       - name: Validate docker-compose.yml + CI override
         run: docker compose -f docker-compose.yml -f docker-compose.ci.yml config -q
 
