@@ -106,6 +106,7 @@ jobs:
           make restore FROM=/tmp/evenbeam-backup CONFIRM=yes
           docker compose up -d
           ./scripts/wait_for.sh http://localhost:8000/health 120
+          ./scripts/wait_for.sh http://localhost:5000/health 120
           ./scripts/smoke_test.sh
 
       # Same images, network without internet: every service must still work.
