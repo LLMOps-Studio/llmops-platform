@@ -72,10 +72,12 @@ UI_DIR="$(cd "${E2E_UI_DIR:-$HERE/../evenbeam-ui}" && pwd)"
 OUT="${E2E_OUT:-$HERE/e2e-results}"
 PROFILES="${E2E_PROFILES:-ollama,lab-prompt,lab-schema,lab-review,lab-memory,lab-rag,mlflow,monitoring}"
 
-if [ "$PROJECT" = "evenbeam-platform" ]; then
-  echo "E2E_PROJECT must not be evenbeam-platform: the test removes its volumes." >&2
-  exit 2
-fi
+case "$PROJECT" in
+  evenbeam | evenbeam-platform | llmops-platform)
+    echo "E2E_PROJECT must not be $PROJECT: the test removes its volumes." >&2
+    exit 2
+    ;;
+esac
 
 export COMPOSE_PROJECT_NAME="$PROJECT"
 export COMPOSE_PROFILES="$PROFILES"
