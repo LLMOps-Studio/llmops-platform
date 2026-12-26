@@ -152,7 +152,7 @@ The script writes only the files that do not exist. Postgres creates the `studio
 |---|---|
 | Make a copy of the data | `make backup`. It writes the two databases and the uploaded files to `backups/<date>`. The key for the encrypted texts goes to `secrets/data-keys/`: keep it in another place than the copy. |
 | Put a copy back | `make restore FROM=backups/<date>`, then `make up`. It asks first. |
-| Update to a new version | `make backup`, then `git pull`, then `make up`. studio-core changes its database tables at the start. |
+| Update to a new version | `make backup`, then `git pull`, then `make up`. studio-core changes its database tables at the start, and an older version cannot read them. The copy is the only way back. |
 | Go back to the old version | Get the old tag of this repository. Then `make restore FROM=backups/<date>` and `EVENBEAM_VERSION=<old version> make up`. |
 | Set a new password for an admin who cannot sign in | `make admin-password NAME=admin`. |
 | Stop the stack and keep the data | `make down`. |

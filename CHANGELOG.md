@@ -1,6 +1,8 @@
 # Changelog
 
-## 1.1.0 (not released)
+## 1.1.0
+
+Version 1.0.1 has no release of its own: its changes are part of 1.1.0.
 
 ### Added
 - `scripts/lab_switch.py` runs in front of each lab. An admin turns a lab on, off, or on only when somebody uses it (Operate, Labs), without a restart. A lab that sleeps wakes at the next request.
@@ -20,7 +22,7 @@
 ### Fixed
 - `make restore` on a new computer waits until Postgres has its databases.
 
-## 1.0.1 (2026-12-24)
+## 1.0.1 (part of 1.1.0)
 
 ### Added
 - `make backup` and `make restore FROM=<folder>`: a copy of the databases and the uploaded files. CI makes a copy and puts it back.
