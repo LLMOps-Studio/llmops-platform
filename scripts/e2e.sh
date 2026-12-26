@@ -49,6 +49,9 @@
 #   E2E_TEST_TIMEOUT_S, E2E_EXPECT_TIMEOUT_S  time of one test and of one
 #                    check (default 2400 and 60 s: a real model on a small
 #                    machine is slow)
+#   E2E_PROFILES     compose profiles of the test stack, for a small computer
+#                    (default: all). Without mlflow, also set
+#                    STACK_MLFLOW_URI=file:///tmp/mlruns.
 #   E2E_KEEP         1: keep the test stack after the run, to look at it
 #   E2E_OLLAMA_FROM  volume to copy the models from
 #                    (default evenbeam_ollama_data, when it exists)
@@ -67,7 +70,7 @@ MODEL="${E2E_MODEL:-llama3.2:3b}"
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
 UI_DIR="$(cd "${E2E_UI_DIR:-$HERE/../evenbeam-ui}" && pwd)"
 OUT="${E2E_OUT:-$HERE/e2e-results}"
-PROFILES="ollama,lab-prompt,lab-schema,lab-review,lab-memory,lab-rag,mlflow,monitoring"
+PROFILES="${E2E_PROFILES:-ollama,lab-prompt,lab-schema,lab-review,lab-memory,lab-rag,mlflow,monitoring}"
 
 if [ "$PROJECT" = "evenbeam-platform" ]; then
   echo "E2E_PROJECT must not be evenbeam-platform: the test removes its volumes." >&2
@@ -214,7 +217,8 @@ spec() {
 
 report() {
   if [ -n "$failed" ]; then
-    save_logs
+    # A stack that is gone has no logs: "all" saved them before.
+    [ "$MODE" = "all" ] || save_logs
     echo
     echo "FAILED:$failed"
     exit 1
@@ -249,6 +253,7 @@ case "$MODE" in
     [ "${E2E_SCREENSHOTS:-0}" = "1" ] && spec screenshots
     [ "${E2E_CLIPS:-0}" = "1" ] && spec clips
     [ "${E2E_BENCHMARK:-0}" = "1" ] && spec benchmark
+    [ -z "$failed" ] || save_logs
     [ "${E2E_KEEP:-0}" = "1" ] || down
     report
     ;;

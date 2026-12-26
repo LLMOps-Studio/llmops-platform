@@ -13,6 +13,11 @@ set -eu
 
 # Reads the files in the container that holds the volume.
 files() { docker compose run --rm --no-deps -T --entrypoint tar studio-core "$@"; }
+# Writes the files back. The folder belongs to the user of the services, so
+# tar needs FOWNER to set its time; only this container gets it.
+put_files() { docker compose run --rm --no-deps -T --cap-add FOWNER --entrypoint tar studio-core "$@"; }
+# Writes the key as the user of the services: a key of root is closed to them.
+put_key() { docker compose run --rm --no-deps -T --user evenbeam --entrypoint tar studio-core "$@"; }
 database() { docker compose exec -T postgres "$@"; }
 
 # The key file of studio-core, relative to the uploads.
@@ -37,16 +42,17 @@ restore_key() {
   work=$(mktemp -d)
   mkdir -p "$work/.secrets"
   (umask 077 && cat "$key" > "$work/$KEY")
-  tar -cf - -C "$work" .secrets | files -xf - -C /data/uploads
+  tar -cf - -C "$work" .secrets | put_key -xf - -C /data/uploads
   rm -rf "$work"
 }
 
 start_postgres() {
   docker compose up -d postgres
   tries=0
-  until database pg_isready -q -U mlflow; do
+  # Over TCP: a new volume answers only on the socket until it has its databases.
+  until database pg_isready -q -h 127.0.0.1 -U mlflow; do
     tries=$((tries + 1))
-    [ "$tries" -lt 30 ] || { echo "Postgres does not answer." >&2; exit 1; }
+    [ "$tries" -lt 60 ] || { echo "Postgres does not answer." >&2; exit 1; }
     sleep 1
   done
 }
@@ -94,7 +100,7 @@ restore() {
   for name in studio mlflow; do
     database pg_restore -U mlflow --clean --if-exists --single-transaction --exit-on-error -d "$name" < "$folder/$name.dump"
   done
-  files -xzf - -C /data/uploads < "$folder/uploads.tar.gz"
+  put_files -xzf - -C /data/uploads < "$folder/uploads.tar.gz"
   restore_key "$folder"
   echo "Restored from $folder. Start the stack: make up"
 }

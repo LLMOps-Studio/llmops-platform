@@ -17,6 +17,9 @@
 - `make backup` puts the key of the encrypted texts in `secrets/data-keys/`, not in the copy.
 - `STUDIO_COOKIE_SECURE=true` for an installation behind HTTPS.
 
+### Fixed
+- `make restore` on a new computer waits until Postgres has its databases.
+
 ## 1.0.1 (2026-12-24)
 
 ### Added
