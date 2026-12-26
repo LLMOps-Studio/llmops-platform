@@ -86,12 +86,17 @@ RUN echo "${STUDIO_HEAD}" > /tmp/studio-head && \
 
 FROM python:3.11-slim
 WORKDIR /app
-COPY --from=builder /root/.local /root/.local
-COPY entrypoint.sh /entrypoint.sh
+# The packages belong to root: the services cannot change them.
+COPY --from=builder /root/.local /opt/evenbeam
+COPY --chmod=0755 entrypoint.sh /entrypoint.sh
 # Gate suites and their datasets: files, reviewed in the studio repository.
 COPY --from=builder /tmp/evenbeam/suites /app/suites
 COPY --from=builder /tmp/evenbeam/datasets /app/datasets
-ENV PATH=/root/.local/bin:$PATH
+ENV PYTHONUSERBASE=/opt/evenbeam \
+    PATH=/opt/evenbeam/bin:$PATH \
+    HOME=/home/evenbeam
+# /app: the labs write their MLflow files there when the server is off.
+RUN useradd --create-home --uid 10001 evenbeam && chown evenbeam /app
 ENV STUDIO_SUITES_DIR=/app/suites \
     STUDIO_DATASETS_DIR=/app/datasets
 # No telemetry leaves the host (local-only deployments).
@@ -103,7 +108,9 @@ ENV ANONYMIZED_TELEMETRY=false \
 # The default embedding model of ChromaDB (all-MiniLM-L6-v2, ONNX) goes
 # into the image. Without it, rag-lab and memory-lab download it from S3 at
 # the first call, which fails on a stack without internet access.
+USER evenbeam
 RUN python -c "from chromadb.utils.embedding_functions import ONNXMiniLM_L6_V2; ONNXMiniLM_L6_V2()(['warm up'])"
-RUN chmod +x /entrypoint.sh
+# entrypoint.sh gives the volumes to "evenbeam" and changes to that user.
+USER root
 EXPOSE 8000
 ENTRYPOINT ["/entrypoint.sh"]

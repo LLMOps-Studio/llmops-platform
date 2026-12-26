@@ -5,6 +5,24 @@
 # A service with a command (the Celery worker and beat) runs that instead.
 set -eu
 
+USER_NAME=evenbeam
+if [ "$(id -u)" = 0 ]; then
+  # A volume of an earlier release belongs to root.
+  for folder in /data /data/*/; do
+    if [ -d "$folder" ] && [ "$(stat -c %U "$folder")" != "$USER_NAME" ]; then
+      chown -R "$USER_NAME:$USER_NAME" "$folder"
+    fi
+  done
+  # The key file of the host is readable for its owner only.
+  if [ -r "${GATEWAY_ADMIN_KEY_FILE:-}" ]; then
+    rm -f /tmp/gateway-admin.env
+    (umask 077 && cat "$GATEWAY_ADMIN_KEY_FILE" > /tmp/gateway-admin.env)
+    chown "$USER_NAME" /tmp/gateway-admin.env
+    export GATEWAY_ADMIN_KEY_FILE=/tmp/gateway-admin.env
+  fi
+  exec setpriv --reuid="$USER_NAME" --regid="$USER_NAME" --init-groups "$0" "$@"
+fi
+
 if [ "$#" -gt 0 ]; then
   exec "$@"
 fi

@@ -36,7 +36,9 @@ The gate report shows the digest of the model weights under **Resolved inputs**.
 
 ## 4. Give the model a short name (optional)
 
-Add an alias to `gateway/gateway.yaml`, then restart the gateway (`make up-groq` or `make up`):
+A model of a provider gets its name in the app: **Operate > Providers > Models of the providers**. No restart is necessary.
+
+For an Ollama model, add an alias to `gateway/gateway.yaml`, then restart the gateway (`make up-groq` or `make up`):
 
 ```yaml
 models:

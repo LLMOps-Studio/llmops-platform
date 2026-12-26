@@ -28,7 +28,7 @@ Get the admin password: `STUDIO_ADMIN_PASSWORD` in `secrets/studio.env`. Open ht
 ## 2. Gate version 1
 
 1. In the header, select the project **Customer Support**.
-2. Open **Agents** → `refund-bot` → version 1.
+2. Open **Agents** → `refund-bot` → version 1 → **Gates**.
 3. Select the suite `chat` and click **Run gate**.
 
 The gate runs the 40 refund questions of the suite two times and compares the answers with the expected labels. After approximately 1 minute, the verdict is **FAIL**: version 1 answers "no" every time, and the lower bound of its match rate (about 0.57) is below the threshold 0.70.
@@ -48,7 +48,7 @@ Do the same steps for version 2. Its prompt states the refund policy in steps. T
 The `evenbeam` CLI runs the same gate and gives the exit code 0 (PASS), 1 (blocked) or 2 (error):
 
 ```bash
-# An API key: Access page → New key. Then:
+# An API key: Operate → System → People → New key. Then:
 docker compose exec -T -e STUDIO_API_KEY=<key> studio-core \
   evenbeam gate support/refund-bot@v1 --suite chat
 echo $?   # 1: version 1 is blocked

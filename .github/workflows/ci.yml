@@ -28,6 +28,9 @@ jobs:
       - name: Old LLMOPS_* names fall back to EVENBEAM_*
         run: ./scripts/test_old_names.sh
 
+      - name: Test the lab switch
+        run: python3 scripts/test_lab_switch.py
+
       - name: Validate docker-compose.yml + CI override
         run: docker compose -f docker-compose.yml -f docker-compose.ci.yml config -q
 
@@ -103,6 +106,7 @@ jobs:
           make restore FROM=/tmp/evenbeam-backup CONFIRM=yes
           docker compose up -d
           ./scripts/wait_for.sh http://localhost:8000/health 120
+          ./scripts/wait_for.sh http://localhost:5000/health 120
           ./scripts/smoke_test.sh
 
       # Same images, network without internet: every service must still work.
